@@ -3,21 +3,23 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
-    "build": "prisma generate && next build",
-    "start": "next start",
-    "db:push": "prisma db push",
+    "dev": "node scripts/prepare-schema.mjs && prisma generate --schema prisma/schema.active.prisma && next dev",
+    "build": "node scripts/prepare-schema.mjs && prisma generate --schema prisma/schema.active.prisma && next build",
+    "start": "node scripts/start.mjs",
+    "db:push": "node scripts/prepare-schema.mjs && prisma db push --schema prisma/schema.active.prisma",
     "db:seed": "tsx prisma/seed.ts",
-    "db:reset": "prisma db push --force-reset && tsx prisma/seed.ts"
+    "db:reset": "node scripts/prepare-schema.mjs && prisma db push --force-reset --schema prisma/schema.active.prisma && tsx prisma/seed.ts"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",
     "bcryptjs": "^3.0.3",
     "jose": "^6.3.0",
     "next": "^15.5.29",
+    "prisma": "^6.19.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "sharp": "^0.35.6",
+    "tsx": "^4.23.15",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -27,9 +29,10 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "postcss": "^8.5.34",
-    "prisma": "^6.19.3",
     "tailwindcss": "^4.3.5",
-    "tsx": "^4.23.15",
     "typescript": "^5.9.3"
+  },
+  "engines": {
+    "node": ">=20"
   }
 }

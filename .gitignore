@@ -5,3 +5,4 @@ prisma/*.db
 prisma/*.db-journal
 storage/*
 !storage/.gitkeep
+prisma/schema.active.prisma

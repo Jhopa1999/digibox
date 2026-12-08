@@ -1,3 +1,4 @@
+import { ilike } from "@/lib/search";
 import { db } from "@/lib/db";
 
 export const productCardInclude = {
@@ -23,7 +24,7 @@ export async function searchProducts(opts: { q?: string; category?: string; mate
       ...(opts.featured ? { featured: true } : {}),
       ...(opts.category ? { category: { slug: opts.category } } : {}),
       ...(opts.material ? { materials: { some: { material: { slug: opts.material } } } } : {}),
-      ...(q ? { OR: [{ name: { contains: q } }, { code: { contains: q } }, { shortDesc: { contains: q } }, { tags: { contains: q } }] } : {}),
+      ...(q ? { OR: [{ name: ilike(q) }, { code: ilike(q) }, { shortDesc: ilike(q) }, { tags: ilike(q) }] } : {}),
     },
     include: productCardInclude,
     orderBy: [{ featured: "desc" }, { name: "asc" }],

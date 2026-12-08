@@ -38,3 +38,27 @@ docs/              decisiones técnicas y plan de la Fase 2
 ```
 
 Más detalle en [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md) y [docs/FASE-2.md](docs/FASE-2.md).
+
+## Despliegue en Railway
+
+1. Crea un proyecto en Railway desde el repositorio de GitHub y agrega el plugin **PostgreSQL**.
+2. Agrega un **volumen** al servicio web montado en `/data` (guarda imágenes y PDF de cotizaciones).
+3. Variables de entorno del servicio:
+
+   | Variable | Valor |
+   |---|---|
+   | `DATABASE_URL` | La de Railway Postgres (`${{Postgres.DATABASE_URL}}`) |
+   | `AUTH_SECRET` | Texto aleatorio de 32 caracteres o más |
+   | `SITE_URL` | URL pública, p. ej. `https://www.digibox.co` |
+   | `WHATSAPP_NUMBER` | Formato internacional sin `+`, p. ej. `573001234567` |
+   | `STORAGE_DIR` | `/data` |
+   | `ADMIN_EMAIL` | Correo del administrador inicial |
+   | `ADMIN_PASSWORD` | Contraseña del administrador (mínimo 10 caracteres) |
+
+4. **Build command:** `npm run build`. **Start command:** `npm start`.
+
+Al iniciar, `npm start` sincroniza el esquema, crea el administrador y las categorías base si la base está vacía, y levanta el sitio. Cuando `DATABASE_URL` empieza con `postgres`, el esquema usa PostgreSQL automáticamente.
+
+### Datos de demostración (opcional)
+
+Desde la terminal del servicio (`railway run npm run db:seed`, o la shell de Railway) ejecuta `npm run db:seed`. Se niega a correr si ya hay productos; para forzarlo usa `SEED_FORCE=1`. No uses `npm run db:reset` en producción: borra todos los datos.

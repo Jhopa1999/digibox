@@ -8,7 +8,7 @@ import { db } from "./db";
  * Almacenamiento local (storage/uploads). Para producción se reemplaza `putFile`/`getFile`/`removeFile`
  * por un adaptador S3/R2 manteniendo la misma firma. Las URLs públicas siguen siendo /uploads/<key>-<ancho>.webp
  */
-export const STORAGE_ROOT = path.join(process.cwd(), "storage");
+export const STORAGE_ROOT = process.env.STORAGE_DIR || path.join(process.cwd(), "storage");
 import { WIDTHS as W } from "./media-shared";
 export const WIDTHS = W;
 export const MAX_UPLOAD = 15 * 1024 * 1024;

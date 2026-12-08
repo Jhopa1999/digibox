@@ -1,3 +1,4 @@
+import { ilike } from "@/lib/search";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { PageHead } from "@/components/admin/ui";
@@ -11,7 +12,7 @@ export default async function Cotizaciones({ searchParams }: { searchParams: Pro
   const quotes = await db.quoteRequest.findMany({
     where: {
       ...(estado ? { status: estado } : {}),
-      ...(q ? { OR: [{ name: { contains: q } }, { company: { contains: q } }, { email: { contains: q } }, ...(Number(q) ? [{ number: Number(q) }] : [])] } : {}),
+      ...(q ? { OR: [{ name: ilike(q) }, { company: ilike(q) }, { email: ilike(q) }, ...(Number(q) ? [{ number: Number(q) }] : [])] } : {}),
     },
     include: { items: true, attachments: true }, orderBy: { createdAt: "desc" }, take: 200,
   });

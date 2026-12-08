@@ -1,3 +1,4 @@
+import { ilike } from "@/lib/search";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { Badge, PageHead } from "@/components/admin/ui";
@@ -11,7 +12,7 @@ export const dynamic = "force-dynamic";
 export default async function Productos({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const { q } = await searchParams;
   const products = await db.product.findMany({
-    where: q ? { OR: [{ name: { contains: q } }, { code: { contains: q } }] } : {},
+    where: q ? { OR: [{ name: ilike(q) }, { code: ilike(q) }] } : {},
     include: { category: true, images: { include: { asset: true }, orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }], take: 1 } },
     orderBy: { createdAt: "desc" },
   });

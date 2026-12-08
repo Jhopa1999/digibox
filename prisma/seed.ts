@@ -12,6 +12,10 @@ async function img(shape: Sh, color: string, variant = 0, alt = "") {
 }
 
 async function main() {
+  if ((await db.product.count()) > 0 && process.env.SEED_FORCE !== "1" && (process.env.DATABASE_URL ?? "").startsWith("postgres")) {
+    console.error("La base ya tiene datos. El seed BORRA todo. Para continuar define SEED_FORCE=1.");
+    process.exit(1);
+  }
   console.log("Limpiando…");
   await db.quoteStatusLog.deleteMany(); await db.quoteNote.deleteMany(); await db.quoteAttachment.deleteMany();
   await db.quoteItem.deleteMany(); await db.quoteRequest.deleteMany();
