@@ -1,0 +1,39 @@
+import Link from "next/link";
+import { db } from "@/lib/db";
+import { Badge, PageHead } from "@/components/admin/ui";
+import { Photo } from "@/components/Photo";
+import { toggleProduct } from "@/modules/admin/catalog";
+import { num } from "@/lib/format";
+
+export const metadata = { title: "Productos" };
+export const dynamic = "force-dynamic";
+
+export default async function Productos({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
+  const { q } = await searchParams;
+  const products = await db.product.findMany({
+    where: q ? { OR: [{ name: { contains: q } }, { code: { contains: q } }] } : {},
+    include: { category: true, images: { include: { asset: true }, orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }], take: 1 } },
+    orderBy: { createdAt: "desc" },
+  });
+  return (
+    <div className="max-w-5xl">
+      <PageHead title="Productos" action={{ href: "/admin/productos/nuevo", label: "Nuevo producto" }} />
+      <form className="mb-6 flex gap-2"><input name="q" defaultValue={q} placeholder="Buscar por nombre o referencia" className="field max-w-sm" /><button className="btn btn-dark btn-sm">Buscar</button></form>
+      <div className="divide-y divide-line rounded-2xl border border-line bg-white">
+        {products.length === 0 && <p className="p-6 text-sm text-graphite">No hay productos.</p>}
+        {products.map((p) => (
+          <div key={p.id} className="flex flex-wrap items-center gap-4 p-4">
+            <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-paper-2"><Photo asset={p.images[0]?.asset} sizes="64px" className="h-full w-full" /></div>
+            <div className="min-w-0 flex-1">
+              <Link href={`/admin/productos/${p.id}`} className="font-medium hover:text-cut">{p.name}</Link>
+              <p className="text-xs text-graphite">{p.code} · {p.category.name} · mín. {num(p.minOrderQty)} {p.unit}{p.featured ? " · ★ Destacado" : ""}</p>
+            </div>
+            <Badge on={p.active} />
+            <form action={toggleProduct.bind(null, p.id)}><button className="btn btn-ghost btn-sm">{p.active ? "Desactivar" : "Activar"}</button></form>
+            <Link href={`/admin/productos/${p.id}`} className="btn btn-dark btn-sm">Editar</Link>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}

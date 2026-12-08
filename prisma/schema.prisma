@@ -1,0 +1,238 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+// En producción cambiar provider a "postgresql" y DATABASE_URL. El esquema no cambia.
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ───────── Acceso ─────────
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String
+  passwordHash String
+  role         String   @default("COMERCIAL") // ADMIN | COMERCIAL
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  notes        QuoteNote[]
+}
+
+// ───────── Archivos (imágenes administrables de forma independiente) ─────────
+model MediaAsset {
+  id        String   @id @default(cuid())
+  key       String   @unique // ruta base sin extensión, p. ej. 2026/12/abc123
+  width     Int
+  height    Int
+  alt       String   @default("")
+  blurData  String   @default("") // miniatura base64 para placeholder
+  createdAt DateTime @default(now())
+
+  productImages  ProductImage[]
+  materialImages MaterialImage[]
+  dieImages      DieImage[]
+  categories     Category[]
+}
+
+// ───────── Catálogo ─────────
+model Category {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  name        String
+  description String   @default("")
+  imageId     String?
+  image       MediaAsset? @relation(fields: [imageId], references: [id], onDelete: SetNull)
+  sortOrder   Int      @default(0)
+  active      Boolean  @default(true)
+  seoTitle    String   @default("")
+  seoDesc     String   @default("")
+  products    Product[]
+}
+
+model Product {
+  id          String   @id @default(cuid())
+  code        String   @unique // referencia interna
+  slug        String   @unique
+  name        String
+  shortDesc   String   @default("")
+  longDesc    String   @default("")
+  categoryId  String
+  category    Category @relation(fields: [categoryId], references: [id])
+  dimensions  String   @default("")   // texto libre: "20 x 15 x 8 cm"
+  specs       String   @default("[]") // JSON [{label,value}]
+  colors      String   @default("[]") // JSON string[]
+  gauges      String   @default("[]") // JSON string[] espesores/calibres
+  tags        String   @default("[]") // JSON string[]
+  buildNotes  String   @default("")   // observaciones de fabricación
+
+  // Cantidades mínimas estructuradas (reutilizables en Fase 2)
+  minOrderQty Int      @default(500)
+  unit        String   @default("unidades") // unidad de comercialización
+  packSize    Int      @default(1)          // múltiplo de pedido
+  qtyTiers    String   @default("[]")       // JSON [{from, label}] escalas
+
+  featured    Boolean  @default(false)
+  active      Boolean  @default(true)
+  seoTitle    String   @default("")
+  seoDesc     String   @default("")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  images      ProductImage[]
+  materials   ProductMaterial[]
+  dies        ProductDie[]
+  quoteItems  QuoteItem[]
+}
+
+model ProductImage {
+  id        String   @id @default(cuid())
+  productId String
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  assetId   String
+  asset     MediaAsset @relation(fields: [assetId], references: [id])
+  isPrimary Boolean  @default(false)
+  sortOrder Int      @default(0)
+}
+
+// ───────── Materiales ─────────
+model Material {
+  id          String   @id @default(cuid())
+  code        String   @unique
+  slug        String   @unique
+  name        String
+  kind        String   @default("Cartón") // Cartulina, Papel especial, Cartón, Plástico...
+  description String   @default("")
+  gauges      String   @default("[]") // JSON string[]
+  colors      String   @default("[]") // JSON string[]
+  specs       String   @default("[]") // JSON [{label,value}]
+  notes       String   @default("")
+  available   Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  images      MaterialImage[]
+  products    ProductMaterial[]
+  quoteItems  QuoteItem[]
+}
+
+model MaterialImage {
+  id         String   @id @default(cuid())
+  materialId String
+  material   Material @relation(fields: [materialId], references: [id], onDelete: Cascade)
+  assetId    String
+  asset      MediaAsset @relation(fields: [assetId], references: [id])
+  isPrimary  Boolean  @default(false)
+  sortOrder  Int      @default(0)
+}
+
+// Compatibilidad producto ↔ material (con restricciones propias)
+model ProductMaterial {
+  productId   String
+  materialId  String
+  product     Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  material    Material @relation(fields: [materialId], references: [id], onDelete: Cascade)
+  minQtyOverride Int?  // mínimo distinto para este material
+  restriction String   @default("")
+  @@id([productId, materialId])
+}
+
+// ───────── Guías / troqueles ─────────
+model Die {
+  id          String   @id @default(cuid())
+  code        String   @unique
+  name        String
+  description String   @default("")
+  dimensions  String   @default("")
+  cost        Int      @default(0) // COP, costo único de fabricación de la guía
+  status      String   @default("EXISTENTE") // EXISTENTE | POR_FABRICAR | INACTIVA
+  acquiredAt  DateTime?
+  notes       String   @default("")
+  createdAt   DateTime @default(now())
+
+  images      DieImage[]
+  products    ProductDie[]
+  quoteItems  QuoteItem[]
+}
+
+model DieImage {
+  id        String   @id @default(cuid())
+  dieId     String
+  die       Die      @relation(fields: [dieId], references: [id], onDelete: Cascade)
+  assetId   String
+  asset     MediaAsset @relation(fields: [assetId], references: [id])
+  sortOrder Int      @default(0)
+}
+
+model ProductDie {
+  productId String
+  dieId     String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  die       Die     @relation(fields: [dieId], references: [id], onDelete: Cascade)
+  @@id([productId, dieId])
+}
+
+// ───────── Cotizaciones (evolucionan a pedidos en Fase 2) ─────────
+model QuoteRequest {
+  id          String   @id @default(cuid())
+  number      Int      @unique // consecutivo asignado en código
+  status      String   @default("NUEVA") // NUEVA | EN_REVISION | COTIZADA | EN_NEGOCIACION | APROBADA | RECHAZADA
+  name        String
+  company     String   @default("")
+  phone       String
+  email       String
+  comments    String   @default("")
+  customerId  String?  // Fase 2: relación con Customer
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  items       QuoteItem[]
+  attachments QuoteAttachment[]
+  notes       QuoteNote[]
+  history     QuoteStatusLog[]
+}
+
+model QuoteItem {
+  id          String   @id @default(cuid())
+  quoteId     String
+  quote       QuoteRequest @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  productId   String?
+  product     Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  productName String   @default("") // copia histórica
+  materialId  String?
+  material    Material? @relation(fields: [materialId], references: [id], onDelete: SetNull)
+  quantity    Int
+  customSize  String   @default("") // medidas o modificaciones
+  needsNewDie Boolean  @default(false)
+  dieId       String?
+  die         Die?     @relation(fields: [dieId], references: [id], onDelete: SetNull)
+  // Fase 2: unitPrice, dieCharge, lineTotal
+}
+
+model QuoteAttachment {
+  id        String   @id @default(cuid())
+  quoteId   String
+  quote     QuoteRequest @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  fileName  String
+  path      String   // relativo a /uploads/quotes
+  mime      String
+  size      Int
+}
+
+model QuoteNote {
+  id        String   @id @default(cuid())
+  quoteId   String
+  quote     QuoteRequest @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  body      String
+  createdAt DateTime @default(now())
+}
+
+model QuoteStatusLog {
+  id        String   @id @default(cuid())
+  quoteId   String
+  quote     QuoteRequest @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  status    String
+  createdAt DateTime @default(now())
+}

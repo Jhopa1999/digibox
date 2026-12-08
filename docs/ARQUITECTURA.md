@@ -1,0 +1,54 @@
+# Arquitectura y decisiones técnicas
+
+## Stack
+| Capa | Elección | Motivo |
+|---|---|---|
+| Aplicación | Next.js 15 (App Router) + React 19 + TypeScript 5 | Render en servidor para SEO, un solo proyecto para sitio, panel y acciones de servidor. |
+| Estilos | Tailwind CSS 4 | Sistema de diseño propio definido en `src/app/globals.css`. |
+| Datos | Prisma 6. SQLite en desarrollo, PostgreSQL en producción | Mismo esquema; solo cambia `provider` y `DATABASE_URL`. |
+| Autenticación | Sesión JWT firmada (jose) en cookie httpOnly, contraseñas con bcrypt | Sin dependencias externas; roles `ADMIN` y `COMERCIAL`. |
+| Imágenes | sharp | Cada foto se convierte a WebP en 480, 960 y 1600 px y se guarda una miniatura para el placeholder. |
+| Validación | Zod | En las solicitudes públicas (cotización y contacto). |
+
+> TypeScript queda fijado en la versión 5: Next.js 15 no es compatible con TypeScript 7.
+
+## Modelo de datos
+```
+Category 1─N Product N─M Material   (ProductMaterial: mínimo propio y restricción por material)
+                 │
+                 N─M Die (guía/troquel) (ProductDie)
+Product / Material / Die 1─N *Image ─N─1 MediaAsset   (galerías independientes; imagen principal y orden)
+QuoteRequest 1─N QuoteItem ─► Product, Material, Die
+             1─N QuoteAttachment, QuoteNote, QuoteStatusLog
+User (ADMIN | COMERCIAL)
+```
+Decisiones clave:
+- **Guías independientes.** `Die` tiene código único, costo de fabricación (COP, entero), estado `EXISTENTE | POR_FABRICAR | INACTIVA`, fecha y observaciones. Su costo nunca se mezcla con el de las unidades.
+- **Compatibilidad en la relación.** `ProductMaterial` guarda qué materiales sirven para cada producto y permite un mínimo distinto por material (`minQtyOverride`).
+- **Cantidades mínimas estructuradas.** `minOrderQty`, `unit`, `packSize` (múltiplo) y `qtyTiers` (escalas). La cotización ya valida el mínimo en el servidor, y la Fase 2 usará los mismos campos.
+- **Cotización con líneas.** Cada `QuoteItem` guarda producto, material, cantidad, medidas, si requiere guía nueva y la guía asignada. También guarda una copia del nombre del producto, para conservar el histórico aunque el producto cambie.
+- **Historial de estados** en `QuoteStatusLog` para trazabilidad.
+- Listas como colores, calibres, etiquetas y especificaciones se guardan como JSON en texto, compatible con SQLite. En PostgreSQL pueden migrarse a `jsonb` si se necesitan consultas sobre ellas.
+
+## Imágenes y archivos
+- `src/lib/media.ts` concentra el almacenamiento (`putFile`, `getFile`, `removeFile`). Hoy escribe en `storage/`. Para producción en la nube basta con reimplementar esas tres funciones sobre S3 o Cloudflare R2.
+- Las imágenes públicas se sirven en `/uploads/<clave>-<ancho>.webp` con caché inmutable de un año. El componente `Photo` arma `srcset`/`sizes`.
+- Un `MediaAsset` que ya nadie usa se borra junto con sus archivos (`gcAsset`).
+- Los adjuntos de cotizaciones están en `storage/quotes`, son privados y se sirven solo a usuarios autenticados en `/admin/archivos/...`. Se aceptan imágenes, PDF, AI, EPS, DXF y ZIP, hasta 5 archivos de 10 MB cada uno.
+
+## Seguridad
+- Todas las rutas y acciones del panel llaman a `requireUser()`; eliminar exige el rol `ADMIN`.
+- Límite de 5 intentos fallidos de inicio de sesión por correo en 15 minutos. Está en memoria: si hay varias instancias, moverlo a Redis.
+- Formularios públicos con campo trampa (honeypot) contra bots y validación Zod en el servidor.
+- `/admin` está excluido en `robots.txt` y marcado `noindex`.
+
+## SEO
+- URLs amigables: `/catalogo`, `/producto/<slug>`, `/materiales`, `/como-trabajamos`, `/contacto`, `/cotizar`.
+- Título y descripción por página, con campos SEO editables en productos y categorías. Open Graph con la foto principal.
+- JSON-LD `Organization` y `Product`, `sitemap.xml` dinámico y `robots.txt`.
+- HTML semántico, `lang="es-CO"`, fuentes con `display: swap`, imágenes con carga diferida y prioridad en las de arriba.
+
+## Despliegue sugerido
+- Servidor Node (VPS, Railway, Render) con PostgreSQL gestionado y almacenamiento S3/R2.
+- En Vercel u otro servicio sin disco persistente es obligatorio usar S3/R2 para `storage/`.
+- Respaldos: base de datos y bucket de archivos.

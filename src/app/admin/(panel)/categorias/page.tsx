@@ -1,0 +1,51 @@
+import { db } from "@/lib/db";
+import { Badge, Card, Check, Field, Notice, PageHead } from "@/components/admin/ui";
+import { Photo } from "@/components/Photo";
+import { deleteCategory, saveCategory } from "@/modules/admin/catalog";
+
+export const metadata = { title: "Categorías" };
+export const dynamic = "force-dynamic";
+
+export default async function Categorias({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+  const { error } = await searchParams;
+  const cats = await db.category.findMany({ include: { image: true, _count: { select: { products: true } } }, orderBy: { sortOrder: "asc" } });
+  return (
+    <div className="max-w-4xl">
+      <PageHead title="Categorías" />
+      <Notice error={error} />
+      <div className="space-y-4">
+        {cats.map((c) => (
+          <details key={c.id} className="group rounded-2xl border border-line bg-white">
+            <summary className="flex cursor-pointer list-none items-center gap-4 p-4">
+              <div className="h-14 w-14 overflow-hidden rounded-xl bg-paper-2"><Photo asset={c.image} sizes="56px" className="h-full w-full" /></div>
+              <div className="flex-1"><p className="font-medium">{c.name}</p><p className="text-xs text-graphite">/{c.slug} · orden {c.sortOrder} · {c._count.products} producto(s)</p></div>
+              <Badge on={c.active} /><span className="text-sm text-graphite group-open:hidden">Editar</span>
+            </summary>
+            <div className="border-t border-line p-5">
+              <form action={saveCategory.bind(null, c.id)} className="grid gap-4 sm:grid-cols-2">
+                <Field label="Nombre" name="name" defaultValue={c.name} required />
+                <Field label="URL amigable" name="slug" defaultValue={c.slug} />
+                <Field label="Descripción" name="description" defaultValue={c.description} rows={2} className="sm:col-span-2" />
+                <Field label="Orden" name="sortOrder" type="number" defaultValue={c.sortOrder} />
+                <div><label className="label">Imagen (reemplaza la actual)</label><input type="file" name="file" accept="image/*" className="text-sm" /></div>
+                <Field label="Título SEO" name="seoTitle" defaultValue={c.seoTitle} /><Field label="Descripción SEO" name="seoDesc" defaultValue={c.seoDesc} />
+                <div className="sm:col-span-2"><Check name="active" label="Activa" defaultChecked={c.active} /></div>
+                <div className="flex gap-3 sm:col-span-2"><button className="btn btn-dark btn-sm">Guardar</button></div>
+              </form>
+              <form action={deleteCategory.bind(null, c.id)} className="mt-3"><button className="text-xs text-cut underline">Eliminar categoría</button></form>
+            </div>
+          </details>
+        ))}
+      </div>
+      <div className="mt-8"><Card title="Nueva categoría">
+        <form action={saveCategory.bind(null, null)} className="grid gap-4 sm:grid-cols-2">
+          <Field label="Nombre" name="name" required /><Field label="Orden" name="sortOrder" type="number" defaultValue={cats.length} />
+          <Field label="Descripción" name="description" rows={2} className="sm:col-span-2" />
+          <div><label className="label">Imagen</label><input type="file" name="file" accept="image/*" className="text-sm" /></div>
+          <div className="self-end"><Check name="active" label="Activa" defaultChecked /></div>
+          <div className="sm:col-span-2"><button className="btn btn-primary btn-sm">Crear categoría</button></div>
+        </form>
+      </Card></div>
+    </div>
+  );
+}
