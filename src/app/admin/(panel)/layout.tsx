@@ -25,8 +25,8 @@ export default async function PanelLayout({ children }: { children: React.ReactN
           <form action={logout} className="lg:hidden"><button className="btn btn-secondary btn-sm">Salir</button></form>
         </div>
         <nav className="flex gap-1 overflow-x-auto px-3 pb-3 lg:block lg:space-y-1 lg:overflow-visible lg:pb-0" aria-label="Panel">
-          {NAV.map((n) => <Link key={n.href} href={n.href} className="block whitespace-nowrap flex min-h-[44px] items-center rounded-[var(--db-radius-md)] px-3.5 text-sm font-semibold text-graphite hover:bg-mint">{n.label}</Link>)}
-          <Link href="/" target="_blank" className="block whitespace-nowrap flex min-h-[44px] items-center rounded-[var(--db-radius-md)] px-3.5 text-sm text-muted hover:bg-mint lg:mt-6">Ver sitio</Link>
+          {NAV.map((n) => <Link key={n.href} href={n.href} className="whitespace-nowrap flex min-h-[44px] items-center rounded-[var(--db-radius-md)] px-3.5 text-sm font-semibold text-graphite hover:bg-mint">{n.label}</Link>)}
+          <Link href="/" target="_blank" className="whitespace-nowrap flex min-h-[44px] items-center rounded-[var(--db-radius-md)] px-3.5 text-sm text-muted hover:bg-mint lg:mt-6">Ver sitio</Link>
         </nav>
         <div className="hidden p-6 text-xs text-muted lg:block">
           <p className="font-semibold text-graphite">{user.name}</p><p>{user.role === "ADMIN" ? "Administrador" : "Comercial"}</p>

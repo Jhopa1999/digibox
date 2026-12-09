@@ -2,9 +2,6 @@ import { Header } from "@/components/site/Header";
 import { Footer } from "@/components/site/Footer";
 import { SITE, waLink } from "@/lib/site";
 
-// Los datos de contacto se leen del entorno en cada petición
-export const dynamic = "force-dynamic";
-
 export default function PublicLayout({ children }: { children: React.ReactNode }) {
   const org: Record<string, string> = { "@context": "https://schema.org", "@type": "Organization", name: SITE.name, url: SITE.url };
   if (SITE.email) org.email = SITE.email;

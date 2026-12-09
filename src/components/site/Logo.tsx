@@ -6,12 +6,11 @@ export function Logo({ light = false, height = 40 }: { light?: boolean; height?:
   const horizontal = { w: Math.round((height * 410) / 122), src: `/brand/logos/digibox-horizontal-${tone}.svg` };
   const compact = { w: Math.round((height * 385) / 105), src: `/brand/logos/digibox-compacto-${tone}.svg` };
   return (
-    <span className="inline-flex items-center">
-      {/* Estrecho: compacto. Desde sm: horizontal con descriptor. */}
+    <picture className="inline-flex items-center">
+      {/* Estrecho: compacto. Desde sm: horizontal con descriptor. El navegador descarga solo una. */}
+      <source media="(min-width: 640px)" srcSet={horizontal.src} width={horizontal.w} height={height} />
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={compact.src} width={compact.w} height={height} alt={ALT} className="block h-auto max-w-full sm:hidden" style={{ width: compact.w }} />
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={horizontal.src} width={horizontal.w} height={height} alt={ALT} className="hidden h-auto sm:block" style={{ width: horizontal.w }} />
-    </span>
+      <img src={compact.src} width={compact.w} height={height} alt={ALT} className="block max-w-full" style={{ height, width: "auto" }} />
+    </picture>
   );
 }

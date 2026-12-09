@@ -5,6 +5,9 @@ import { SITE, waLink } from "@/lib/site";
 
 export const metadata: Metadata = { title: "Contacto", description: "Escríbenos con el formulario o solicita tu cotización. Atendemos empresas y comercializadores.", alternates: { canonical: "/contacto" } };
 
+// Los datos de contacto se leen del entorno en cada petición (el resto del sitio público se prerenderiza)
+export const dynamic = "force-dynamic";
+
 export default function Contacto() {
   const wa = waLink();
   return (

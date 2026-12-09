@@ -59,7 +59,8 @@ Más detalle en [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md) y [docs/FASE-2.md](
    | `AUTH_SECRET` | Texto aleatorio de 32 caracteres o más |
    | `SITE_URL` | URL pública, p. ej. `https://www.digibox.co` |
    | `WHATSAPP_NUMBER` | Opcional. Formato internacional sin `+`. Sin valor, se ocultan los botones de WhatsApp |
-   | `SITE_EMAIL` | Opcional. Correo público; también recibe los avisos de cotización |
+   | `SITE_EMAIL` | Opcional. Correo público (no recibe avisos) |
+   | `QUOTE_NOTIFY_EMAIL` | Opcional. Destinatario interno de avisos de cotización (requiere `RESEND_API_KEY`). Sin valor, solo se registran en consola |
    | `SITE_PHONE` | Opcional. Teléfono público |
    | `SITE_ADDRESS` | Opcional. Dirección pública |
    | `SITE_HOURS` | Opcional. Horario comercial |

@@ -80,10 +80,11 @@ Los datos de contacto de prueba (correo, teléfono, dirección y WhatsApp simula
 | `SITE_PHONE` | Teléfono público. |
 | `SITE_ADDRESS` | Dirección pública. |
 | `SITE_HOURS` | Horario comercial. |
+| `QUOTE_NOTIFY_EMAIL` | Destinatario interno de avisos de cotización (con `RESEND_API_KEY`). Independiente de `SITE_EMAIL`; sin valor, el aviso solo se registra en consola y la cotización igual queda en el panel. |
 | `WHATSAPP_NUMBER` | WhatsApp, formato internacional sin `+`. |
 | `AI_ENABLED` | `true` activa la bandera `ai_enabled` (`src/lib/flags.ts`). Por defecto apagada. |
 
-El layout público se renderiza de forma dinámica para leer estas variables en tiempo de ejecución.
+Se quitó `force-dynamic` del layout público. Las páginas que consultan la base de datos (inicio, catálogo, fichas, materiales, cotizar) ya son dinámicas y leen las variables al arrancar el servidor. `/contacto` se declara dinámica para leerlas en cada petición. Solo las páginas estáticas (p. ej. `/como-trabajamos`, `not-found`) toman pie, WhatsApp y JSON-LD al compilar, así que las variables deben existir en el build (Railway las expone) y cambiarlas exige redesplegar.
 
 ## Accesibilidad
 
@@ -112,6 +113,12 @@ No hay interfaz de IA para clientes. Solo existe la bandera `ai_enabled` (apagad
 | axe-core (`axe.mjs`) | 0 violaciones serias o críticas |
 | Desbordamiento horizontal a 320, 375, 768, 1024 y 1440 px | Sin desbordamiento |
 | Datos de contacto de prueba en páginas construidas | Ausentes |
+| `/contacto` y `/` tras arrancar con `SITE_EMAIL` distinto al del build | Muestran el valor de arranque (verificado con curl); `/como-trabajamos` (estática) no |
+| axe-core tras los cambios de esta revisión | 0 serias o críticas; solo moderadas: `region` en el botón flotante de WhatsApp y `heading-order` del catálogo |
+| Teclado en Chromium (`kbd.mjs`) | Pasa: skip link con Tab y Enter, menú móvil con Enter y Escape, orden de Tab en login |
+| Regresión de login, cotización y CRUD (`shots.mjs`) | Pasa |
+| Firefox y WebKit | **Pendiente de revisión manual.** `npx playwright install firefox webkit` descarga los navegadores, pero el host no tiene las bibliotecas del sistema y no arrancan |
+| Lector de pantalla | Pendiente de revisión manual |
 
 Hallazgo moderado pendiente: axe reporta `heading-order` en las tarjetas del catálogo (el título de tarjeta salta de nivel). No bloquea, queda como nota de mejora.
 
