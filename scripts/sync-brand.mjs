@@ -24,6 +24,8 @@ for (const f of ["cajas", "sobres", "bolsas", "materiales"]) {
 // El manifest del kit usa rutas relativas; en la app deben ser absolutas.
 const manifest = JSON.parse(readFileSync(join(kit, "web", "site.webmanifest"), "utf8"));
 manifest.start_url = "/";
+// Sin raya larga en el nombre.
+manifest.name = manifest.name.replace(" \u2014 ", ", ");
 manifest.icons = manifest.icons.map((i) => ({ ...i, src: "/" + i.src.replace(/^\.?\//, "") }));
 writeFileSync(join(root, "public", "site.webmanifest"), JSON.stringify(manifest, null, 2) + "\n");
 
