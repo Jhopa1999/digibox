@@ -14,12 +14,12 @@ export function slugify(s: string) {
 }
 
 export const QUOTE_STATUSES = [
-  { value: "NUEVA", label: "Nueva", tone: "bg-cut/10 text-cut" },
-  { value: "EN_REVISION", label: "En revisión", tone: "bg-amber-100 text-amber-800" },
-  { value: "COTIZADA", label: "Cotizada", tone: "bg-sky-100 text-sky-800" },
-  { value: "EN_NEGOCIACION", label: "En negociación", tone: "bg-violet-100 text-violet-800" },
-  { value: "APROBADA", label: "Aprobada", tone: "bg-emerald-100 text-emerald-800" },
-  { value: "RECHAZADA", label: "Rechazada", tone: "bg-stone-200 text-stone-700" },
+  { value: "NUEVA", label: "Nueva", tone: "bg-jade/10 text-jade" },
+  { value: "EN_REVISION", label: "En revisión", tone: "bg-warning-bg text-warning" },
+  { value: "COTIZADA", label: "Cotizada", tone: "bg-mint text-jade-dark" },
+  { value: "EN_NEGOCIACION", label: "En negociación", tone: "bg-ai-bg text-ai" },
+  { value: "APROBADA", label: "Aprobada", tone: "bg-success-bg text-success" },
+  { value: "RECHAZADA", label: "Rechazada", tone: "bg-paper text-muted ring-1 ring-line" },
 ] as const;
 export const statusMeta = (v: string) => QUOTE_STATUSES.find((s) => s.value === v) ?? QUOTE_STATUSES[0];
 

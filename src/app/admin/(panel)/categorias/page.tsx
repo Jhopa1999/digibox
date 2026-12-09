@@ -15,11 +15,11 @@ export default async function Categorias({ searchParams }: { searchParams: Promi
       <Notice error={error} />
       <div className="space-y-4">
         {cats.map((c) => (
-          <details key={c.id} className="group rounded-2xl border border-line bg-white">
+          <details key={c.id} className="group card">
             <summary className="flex cursor-pointer list-none items-center gap-4 p-4">
-              <div className="h-14 w-14 overflow-hidden rounded-xl bg-paper-2"><Photo asset={c.image} sizes="56px" className="h-full w-full" /></div>
-              <div className="flex-1"><p className="font-medium">{c.name}</p><p className="text-xs text-graphite">/{c.slug} · orden {c.sortOrder} · {c._count.products} producto(s)</p></div>
-              <Badge on={c.active} /><span className="text-sm text-graphite group-open:hidden">Editar</span>
+              <div className="h-14 w-14 overflow-hidden rounded-xl bg-mint"><Photo asset={c.image} sizes="56px" className="h-full w-full" /></div>
+              <div className="flex-1"><p className="font-medium">{c.name}</p><p className="text-xs text-muted">/{c.slug} · orden {c.sortOrder} · {c._count.products} producto(s)</p></div>
+              <Badge on={c.active} /><span className="text-sm text-muted group-open:hidden">Editar</span>
             </summary>
             <div className="border-t border-line p-5">
               <form action={saveCategory.bind(null, c.id)} className="grid gap-4 sm:grid-cols-2">
@@ -32,7 +32,7 @@ export default async function Categorias({ searchParams }: { searchParams: Promi
                 <div className="sm:col-span-2"><Check name="active" label="Activa" defaultChecked={c.active} /></div>
                 <div className="flex gap-3 sm:col-span-2"><button className="btn btn-dark btn-sm">Guardar</button></div>
               </form>
-              <form action={deleteCategory.bind(null, c.id)} className="mt-3"><button className="text-xs text-cut underline">Eliminar categoría</button></form>
+              <form action={deleteCategory.bind(null, c.id)} className="mt-3"><button className="inline-flex min-h-[44px] items-center text-sm font-semibold text-danger underline">Eliminar categoría</button></form>
             </div>
           </details>
         ))}

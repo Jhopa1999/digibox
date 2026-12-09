@@ -22,13 +22,13 @@ export default async function Editar({ params, searchParams }: { params: Promise
     <div className="max-w-4xl">
       <PageHead title={product.name} back={{ href: "/admin/productos", label: "Productos" }} />
       <Notice error={error} />
-      {ok && <p className="mb-6 rounded-xl bg-emerald-50 p-4 text-sm text-emerald-900">Cambios guardados. <Link href={`/producto/${product.slug}`} target="_blank" className="underline">Ver en el sitio</Link></p>}
+      {ok && <p className="mb-6 alert alert-success text-sm">Cambios guardados. <Link href={`/producto/${product.slug}`} target="_blank" className="underline">Ver en el sitio</Link></p>}
       <div className="space-y-6">
         <Card title="Fotografías" hint="Define la imagen principal, el orden de la galería y reemplaza fotos sin perder su posición."><ImageManager kind="product" ownerId={product.id} images={product.images} /></Card>
         <ProductForm product={product} cats={cats} mats={mats} dies={dies} />
         {session?.role === "ADMIN" && (
           <Card title="Zona de riesgo" hint="Eliminar es definitivo. Si solo quieres ocultarlo, usa «Desactivar» en el listado.">
-            <form action={deleteProduct.bind(null, product.id)}><button className="btn btn-ghost btn-sm !border-cut !text-cut hover:!bg-cut hover:!text-white">Eliminar producto</button></form>
+            <form action={deleteProduct.bind(null, product.id)}><button className="btn btn-danger btn-sm">Eliminar producto</button></form>
           </Card>
         )}
       </div>

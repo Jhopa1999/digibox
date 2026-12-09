@@ -49,7 +49,7 @@ export function ProductForm({ product, cats, mats, dies }: { product?: P; cats: 
       </Card>
 
       <Card title="Materiales compatibles" hint="Marca solo los materiales con los que se puede fabricar este producto.">
-        {mats.length === 0 ? <p className="text-sm text-graphite">Aún no hay materiales.</p> : (
+        {mats.length === 0 ? <p className="text-sm text-muted">Aún no hay materiales.</p> : (
           <div className="divide-y divide-line">
             {mats.map((m) => (
               <div key={m.id} className="grid items-center gap-3 py-3 sm:grid-cols-[1fr_9rem_1fr]">
@@ -63,7 +63,7 @@ export function ProductForm({ product, cats, mats, dies }: { product?: P; cats: 
       </Card>
 
       <Card title="Guías / troqueles asociados">
-        {dies.length === 0 ? <p className="text-sm text-graphite">Aún no hay guías registradas.</p> : (
+        {dies.length === 0 ? <p className="text-sm text-muted">Aún no hay guías registradas.</p> : (
           <div className="grid gap-2 sm:grid-cols-2">
             {dies.map((d) => <Check key={d.id} name={`die_${d.id}`} label={`${d.code} · ${d.name} (${d.status === "EXISTENTE" ? "existente" : d.status === "POR_FABRICAR" ? "por fabricar" : "inactiva"})`} defaultChecked={product?.dies.some((x) => x.dieId === d.id)} />)}
           </div>
@@ -72,11 +72,11 @@ export function ProductForm({ product, cats, mats, dies }: { product?: P; cats: 
 
       {!product && (
         <Card title="Fotografías" hint="La primera será la imagen principal. Podrás reordenarlas después.">
-          <input type="file" name="files" accept="image/*" multiple className="text-sm file:mr-3 file:rounded-full file:border-0 file:bg-ink file:px-4 file:py-1.5 file:text-paper" />
+          <input type="file" name="files" accept="image/*" multiple className="text-sm file:mr-3 file:rounded-md file:border-0 file:bg-graphite file:px-4 file:py-1.5 file:text-white" />
         </Card>
       )}
       {product && (
-        <Card title="Subir más fotografías (opcional)"><input type="file" name="files" accept="image/*" multiple className="text-sm file:mr-3 file:rounded-full file:border-0 file:bg-ink file:px-4 file:py-1.5 file:text-paper" /></Card>
+        <Card title="Subir más fotografías (opcional)"><input type="file" name="files" accept="image/*" multiple className="text-sm file:mr-3 file:rounded-md file:border-0 file:bg-graphite file:px-4 file:py-1.5 file:text-white" /></Card>
       )}
 
       <Card title="SEO">

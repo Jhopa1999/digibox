@@ -22,9 +22,9 @@ export function AdminForm({ action, children, className }: { action: (fd: FormDa
         });
       }}
     >
-      {error && <p role="alert" className="mb-6 rounded-xl bg-cut/10 p-4 text-sm text-cut-dark">{error}</p>}
+      {error && <p role="alert" className="alert alert-error mb-6 text-sm">{error}</p>}
       <fieldset disabled={pending} className={`contents ${pending ? "[&_button]:opacity-60" : ""}`}>{children}</fieldset>
-      {pending && <p className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-full bg-ink px-4 py-2 text-sm text-paper shadow-lg">Guardando…</p>}
+      {pending && <p className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-full bg-graphite px-4 py-2 text-sm text-white shadow-lg">Guardando…</p>}
     </form>
   );
 }

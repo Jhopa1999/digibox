@@ -21,10 +21,10 @@ export default async function Editar({ params, searchParams }: { params: Promise
     <div className="max-w-4xl space-y-6">
       <PageHead title={`${die.code} · ${die.name}`} back={{ href: "/admin/guias", label: "Guías" }} />
       <Notice error={error} />
-      {ok && <p className="rounded-xl bg-emerald-50 p-4 text-sm text-emerald-900">Cambios guardados.</p>}
+      {ok && <p className="alert alert-success text-sm">Cambios guardados.</p>}
       <Card title="Fotografías y archivos de referencia"><ImageManager kind="die" ownerId={die.id} images={die.images} /></Card>
       <DieForm die={die} products={products} />
-      {session?.role === "ADMIN" && <Card title="Zona de riesgo"><form action={deleteDie.bind(null, die.id)}><button className="btn btn-ghost btn-sm !border-cut !text-cut hover:!bg-cut hover:!text-white">Eliminar guía</button></form></Card>}
+      {session?.role === "ADMIN" && <Card title="Zona de riesgo"><form action={deleteDie.bind(null, die.id)}><button className="btn btn-danger btn-sm">Eliminar guía</button></form></Card>}
     </div>
   );
 }

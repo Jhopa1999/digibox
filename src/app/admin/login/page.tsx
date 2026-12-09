@@ -8,12 +8,12 @@ export const metadata = { title: "Ingreso", robots: { index: false } };
 export default async function LoginPage() {
   if (await getSession()) redirect("/admin");
   return (
-    <div className="dots flex min-h-screen items-center justify-center px-5">
-      <div className="w-full max-w-sm rounded-3xl border border-line bg-white p-8 shadow-xl">
+    <main id="main" className="flex min-h-screen items-center justify-center bg-mint/60 px-5">
+      <div className="card w-full max-w-sm p-8 shadow-[var(--db-shadow)]">
         <Logo />
-        <h1 className="mt-6 text-2xl font-semibold">Panel administrativo</h1>
+        <h1 className="mt-6 text-2xl">Panel administrativo</h1>
         <LoginForm />
       </div>
-    </div>
+    </main>
   );
 }
