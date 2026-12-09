@@ -4,7 +4,8 @@
 | Capa | Elección | Motivo |
 |---|---|---|
 | Aplicación | Next.js 15 (App Router) + React 19 + TypeScript 5 | Render en servidor para SEO, un solo proyecto para sitio, panel y acciones de servidor. |
-| Estilos | Tailwind CSS 4 | Sistema de diseño propio definido en `src/app/globals.css`. |
+| Estilos | Tailwind CSS 4 | Tokens del kit de marca en `src/styles/digibox.tokens.css` (copia de `brand/`), clases de componentes en `src/app/globals.css`. Ver [MARCA.md](MARCA.md). |
+| Tipografía | Inter variable local (`next/font/local`) | Archivo WOFF2 en `src/app/fonts/` con licencia OFL 1.1; sin solicitudes a servicios externos de fuentes. |
 | Datos | Prisma 6. SQLite en desarrollo, PostgreSQL en producción | Mismo esquema; solo cambia `provider` y `DATABASE_URL`. |
 | Autenticación | Sesión JWT firmada (jose) en cookie httpOnly, contraseñas con bcrypt | Sin dependencias externas; roles `ADMIN` y `COMERCIAL`. |
 | Imágenes | sharp | Cada foto se convierte a WebP en 480, 960 y 1600 px y se guarda una miniatura para el placeholder. |
