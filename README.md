@@ -50,7 +50,12 @@ Más detalle en [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md) y [docs/FASE-2.md](
    | `DATABASE_URL` | La de Railway Postgres (`${{Postgres.DATABASE_URL}}`) |
    | `AUTH_SECRET` | Texto aleatorio de 32 caracteres o más |
    | `SITE_URL` | URL pública, p. ej. `https://www.digibox.co` |
-   | `WHATSAPP_NUMBER` | Formato internacional sin `+`, p. ej. `573001234567` |
+   | `WHATSAPP_NUMBER` | Opcional. Formato internacional sin `+`. Sin valor, se ocultan los botones de WhatsApp |
+   | `SITE_EMAIL` | Opcional. Correo público; también recibe los avisos de cotización |
+   | `SITE_PHONE` | Opcional. Teléfono público |
+   | `SITE_ADDRESS` | Opcional. Dirección pública |
+   | `SITE_HOURS` | Opcional. Horario comercial |
+   | `AI_ENABLED` | `true` activa funciones de IA (apagado por defecto, sin interfaz para clientes) |
    | `STORAGE_DIR` | `/data` |
    | `ADMIN_EMAIL` | Correo del administrador inicial |
    | `ADMIN_PASSWORD` | Contraseña del administrador (mínimo 10 caracteres) |

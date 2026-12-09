@@ -3,7 +3,7 @@ import { SITE } from "./site";
 /** Aviso al equipo comercial. Usa Resend si hay RESEND_API_KEY; si no, solo registra en consola. */
 export async function notifySales(subject: string, text: string) {
   const key = process.env.RESEND_API_KEY;
-  if (!key) {
+  if (!key || !SITE.email) {
     console.log(`[notificación] ${subject}\n${text}`);
     return;
   }
