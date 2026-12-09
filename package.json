@@ -6,6 +6,7 @@
     "dev": "node scripts/prepare-schema.mjs && prisma generate --schema prisma/schema.active.prisma && next dev",
     "build": "node scripts/prepare-schema.mjs && prisma generate --schema prisma/schema.active.prisma && next build",
     "start": "node scripts/start.mjs",
+    "brand:sync": "node scripts/sync-brand.mjs",
     "db:push": "node scripts/prepare-schema.mjs && prisma db push --schema prisma/schema.active.prisma",
     "db:seed": "tsx prisma/seed.ts",
     "db:reset": "node scripts/prepare-schema.mjs && prisma db push --force-reset --schema prisma/schema.active.prisma && tsx prisma/seed.ts"

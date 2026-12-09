@@ -1,19 +1,16 @@
-export function LogoMark({ size = 30, light = false }: { size?: number; light?: boolean }) {
+/* Logotipo oficial: solo SVG del kit de marca (public/brand/logos). No reconstruir con texto CSS. */
+const ALT = "DIGIBOX, Soluciones de empaque";
+
+export function Logo({ light = false, height = 40 }: { light?: boolean; height?: number }) {
+  const tone = light ? "white" : "color";
+  const horizontal = { w: Math.round((height * 410) / 122), src: `/brand/logos/digibox-horizontal-${tone}.svg` };
+  const compact = { w: Math.round((height * 385) / 105), src: `/brand/logos/digibox-compacto-${tone}.svg` };
   return (
-    <svg width={size} height={size} viewBox="0 0 32 32" fill="none" aria-hidden>
-      <path d="M16 3 28 9.5v13L16 29 4 22.5v-13L16 3Z" fill={light ? "#f7f4ee" : "#1b1a17"} />
-      <path d="M16 3v13m0 0 12-6.5M16 16 4 9.5M16 16v13" stroke={light ? "#1b1a17" : "#f7f4ee"} strokeWidth="1.2" strokeDasharray="2.5 2" />
-      <circle cx="16" cy="16" r="2.2" fill="#e2461f" />
-    </svg>
-  );
-}
-export function Logo({ light = false }: { light?: boolean }) {
-  return (
-    <span className="inline-flex items-center gap-2.5">
-      <LogoMark light={light} />
-      <span className={`font-display text-xl font-semibold tracking-tight ${light ? "text-paper" : "text-ink"}`}>
-        DIGI<span className="text-cut">BOX</span>
-      </span>
-    </span>
+    <picture className="inline-flex items-center">
+      {/* Estrecho: compacto. Desde sm: horizontal con descriptor. El navegador descarga solo una. */}
+      <source media="(min-width: 640px)" srcSet={horizontal.src} width={horizontal.w} height={height} />
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={compact.src} width={compact.w} height={height} alt={ALT} className="block max-w-full" style={{ height, width: "auto" }} />
+    </picture>
   );
 }

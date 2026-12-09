@@ -31,7 +31,7 @@ export function MaterialForm({ material, products }: { material?: M; products: {
         </div>
       </Card>
       <Card title={material ? "Subir más fotografías o texturas" : "Fotografías o texturas"}>
-        <input type="file" name="files" accept="image/*" multiple className="text-sm file:mr-3 file:rounded-full file:border-0 file:bg-ink file:px-4 file:py-1.5 file:text-paper" />
+        <input type="file" name="files" accept="image/*" multiple className="text-sm file:mr-3 file:rounded-md file:border-0 file:bg-graphite file:px-4 file:py-1.5 file:text-white" />
       </Card>
       <div className="sticky bottom-0 -mx-5 border-t border-line bg-paper/95 px-5 py-4 backdrop-blur lg:-mx-10 lg:px-10"><button className="btn btn-primary">Guardar material</button></div>
     </AdminForm>

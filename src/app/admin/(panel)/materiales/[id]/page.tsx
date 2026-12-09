@@ -21,10 +21,10 @@ export default async function Editar({ params, searchParams }: { params: Promise
     <div className="max-w-4xl space-y-6">
       <PageHead title={material.name} back={{ href: "/admin/materiales", label: "Materiales" }} />
       <Notice error={error} />
-      {ok && <p className="rounded-xl bg-emerald-50 p-4 text-sm text-emerald-900">Cambios guardados.</p>}
+      {ok && <p className="alert alert-success text-sm">Cambios guardados.</p>}
       <Card title="Fotografías y texturas"><ImageManager kind="material" ownerId={material.id} images={material.images} /></Card>
       <MaterialForm material={material} products={products} />
-      {session?.role === "ADMIN" && <Card title="Zona de riesgo"><form action={deleteMaterial.bind(null, material.id)}><button className="btn btn-ghost btn-sm !border-cut !text-cut hover:!bg-cut hover:!text-white">Eliminar material</button></form></Card>}
+      {session?.role === "ADMIN" && <Card title="Zona de riesgo"><form action={deleteMaterial.bind(null, material.id)}><button className="btn btn-danger btn-sm">Eliminar material</button></form></Card>}
     </div>
   );
 }

@@ -30,41 +30,42 @@ export default async function Catalogo({ searchParams }: { searchParams: Promise
   return (
     <div className="mx-auto max-w-7xl px-5 py-12 lg:px-8">
       <p className="eyebrow">Catálogo</p>
-      <h1 className="mt-3 text-5xl font-semibold">{activeCat ? activeCat.name : "Todos los productos"}</h1>
-      <p className="mt-4 max-w-2xl text-graphite">
+      <h1 className="mt-3 text-4xl sm:text-5xl">{activeCat ? activeCat.name : "Todos los productos"}</h1>
+      <p className="mt-4 max-w-2xl text-muted">
         {activeCat?.description || "Fabricación al por mayor. Cada referencia indica su cantidad mínima de pedido y los materiales disponibles."}
       </p>
 
-      <form className="mt-8 flex flex-col gap-3 sm:flex-row" action="/catalogo">
+      <form className="mt-8 flex flex-col gap-3 sm:flex-row" action="/catalogo" role="search">
         {sp.categoria && <input type="hidden" name="categoria" value={sp.categoria} />}
         {sp.material && <input type="hidden" name="material" value={sp.material} />}
-        <input name="q" defaultValue={sp.q} placeholder="Buscar por nombre o referencia…" className="field sm:max-w-md" aria-label="Buscar" />
-        <button className="btn btn-dark">Buscar</button>
-        {(sp.q || sp.categoria || sp.material) && <Link href="/catalogo" className="btn btn-ghost">Limpiar</Link>}
+        <label htmlFor="q" className="sr-only">Buscar por nombre o referencia</label>
+        <input id="q" name="q" type="search" defaultValue={sp.q} placeholder="Buscar por nombre o referencia…" className="field sm:max-w-md" />
+        <button className="btn btn-primary">Buscar</button>
+        {(sp.q || sp.categoria || sp.material) && <Link href="/catalogo" className="btn btn-secondary">Limpiar</Link>}
       </form>
 
       <div className="mt-8 space-y-4">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="mr-2 text-xs font-semibold uppercase tracking-wider text-graphite">Categoría</span>
-          <Link href={href({ categoria: undefined })} className={`chip ${!sp.categoria ? "!border-ink !bg-ink !text-paper" : "hover:border-ink"}`}>Todas</Link>
+          <span className="mr-2 text-xs font-bold uppercase tracking-[.12em] text-muted">Categoría</span>
+          <Link href={href({ categoria: undefined })} className="chip" aria-current={!sp.categoria ? "true" : undefined}>Todas</Link>
           {cats.map((c) => (
-            <Link key={c.id} href={href({ categoria: c.slug })} className={`chip ${sp.categoria === c.slug ? "!border-ink !bg-ink !text-paper" : "hover:border-ink"}`}>{c.name}</Link>
+            <Link key={c.id} href={href({ categoria: c.slug })} className="chip" aria-current={sp.categoria === c.slug ? "true" : undefined}>{c.name}</Link>
           ))}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <span className="mr-2 text-xs font-semibold uppercase tracking-wider text-graphite">Material</span>
-          <Link href={href({ material: undefined })} className={`chip ${!sp.material ? "!border-ink !bg-ink !text-paper" : "hover:border-ink"}`}>Todos</Link>
+          <span className="mr-2 text-xs font-bold uppercase tracking-[.12em] text-muted">Material</span>
+          <Link href={href({ material: undefined })} className="chip" aria-current={!sp.material ? "true" : undefined}>Todos</Link>
           {mats.map((m) => (
-            <Link key={m.id} href={href({ material: m.slug })} className={`chip ${sp.material === m.slug ? "!border-ink !bg-ink !text-paper" : "hover:border-ink"}`}>{m.name}</Link>
+            <Link key={m.id} href={href({ material: m.slug })} className="chip" aria-current={sp.material === m.slug ? "true" : undefined}>{m.name}</Link>
           ))}
         </div>
       </div>
 
-      <p className="mt-10 text-sm text-graphite">{products.length} {products.length === 1 ? "producto" : "productos"}</p>
+      <p className="mt-10 text-sm text-muted" role="status" aria-live="polite">{products.length} {products.length === 1 ? "producto" : "productos"}</p>
       {products.length === 0 ? (
-        <div className="mt-6 rounded-3xl border border-dashed border-kraft p-14 text-center">
-          <p className="font-display text-2xl">No encontramos productos con esos filtros.</p>
-          <p className="mt-2 text-graphite">¿Buscas algo a medida? Podemos fabricarlo.</p>
+        <div className="empty-state mt-6 !p-12">
+          <p className="text-2xl font-bold">No encontramos productos con esos filtros.</p>
+          <p className="mt-2 text-muted">¿Buscas algo a medida? Podemos fabricarlo.</p>
           <Link href="/cotizar" className="btn btn-primary mt-6">Cotizar un producto personalizado</Link>
         </div>
       ) : (

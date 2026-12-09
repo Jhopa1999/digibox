@@ -19,7 +19,7 @@ export function Photo({
 }) {
   if (!asset) {
     return (
-      <div className={`flex items-center justify-center bg-paper-2 text-graphite ${className}`}>
+      <div className={`flex items-center justify-center bg-mint text-muted ${className}`}>
         <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.2" strokeDasharray="2 2"><rect x="3" y="3" width="18" height="18" rx="2" /><path d="m3 16 5-5 5 5 3-3 5 5" /></svg>
       </div>
     );

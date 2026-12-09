@@ -20,8 +20,8 @@ export default async function Cotizar({ searchParams }: { searchParams: Promise<
   return (
     <div className="mx-auto max-w-3xl px-5 py-12 lg:px-8">
       <p className="eyebrow">Cotización</p>
-      <h1 className="mt-3 text-5xl font-semibold">Solicita tu cotización</h1>
-      <p className="mt-4 text-graphite">Respondemos con una propuesta que separa el costo de la guía (si hay que fabricarla) del costo de las unidades. Venta al por mayor.</p>
+      <h1 className="mt-3 text-4xl sm:text-5xl">Solicita tu cotización</h1>
+      <p className="mt-4 text-muted">Respondemos con una propuesta que separa el costo de la guía (si hay que fabricarla) del costo de las unidades. Venta al por mayor.</p>
       <QuoteForm products={data} initialSlug={sp.producto} />
     </div>
   );

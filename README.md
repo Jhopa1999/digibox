@@ -22,8 +22,15 @@ En desarrollo: `npm run dev`.
 
 Cambiar estas contraseñas antes de publicar. El rol Comercial puede gestionar todo el contenido y las cotizaciones, pero no eliminar productos, categorías, materiales ni guías.
 
-## Datos simulados
-Nombre, teléfono, WhatsApp, correo y dirección están en `src/lib/site.ts` y `.env`. Las fotos de demostración son ilustraciones generadas por `prisma/placeholders.ts`. Se reemplazan por fotos reales desde el panel.
+## Marca
+El kit de marca DIGIBOX v1 está en `brand/` (fuente única: `brand/digibox-brand-v1/`). Los activos web se copian a `public/` y `src/styles/` con:
+```bash
+npm run brand:sync
+```
+Inter se sirve localmente (`src/app/fonts/`). Detalle de tokens, componentes, uso del logotipo, QA y pendientes en [docs/MARCA.md](docs/MARCA.md).
+
+## Datos de contacto y banderas
+Teléfono, correo, dirección, horario y WhatsApp son opcionales y se definen con `SITE_EMAIL`, `SITE_PHONE`, `SITE_ADDRESS`, `SITE_HOURS` y `WHATSAPP_NUMBER` (ver `.env.example`). Sin valor, no se muestran. `AI_ENABLED` (por defecto `false`) controla la bandera de IA. Las fotos de demostración son ilustraciones generadas por `prisma/placeholders.ts`. Se reemplazan por fotos reales desde el panel.
 
 ## Estructura
 ```
@@ -34,7 +41,8 @@ src/modules        lógica de dominio (catálogo, cotizaciones, acciones del pan
 src/lib            base de datos, autenticación, imágenes, formato, utilidades
 src/components     componentes del sitio y del panel
 storage/           archivos subidos (imágenes optimizadas y adjuntos de cotizaciones)
-docs/              decisiones técnicas y plan de la Fase 2
+brand/             kit de marca DIGIBOX v1 (fuente de logos, tokens y activos web)
+docs/              decisiones técnicas, marca y plan de la Fase 2
 ```
 
 Más detalle en [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md) y [docs/FASE-2.md](docs/FASE-2.md).
@@ -50,7 +58,13 @@ Más detalle en [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md) y [docs/FASE-2.md](
    | `DATABASE_URL` | La de Railway Postgres (`${{Postgres.DATABASE_URL}}`) |
    | `AUTH_SECRET` | Texto aleatorio de 32 caracteres o más |
    | `SITE_URL` | URL pública, p. ej. `https://www.digibox.co` |
-   | `WHATSAPP_NUMBER` | Formato internacional sin `+`, p. ej. `573001234567` |
+   | `WHATSAPP_NUMBER` | Opcional. Formato internacional sin `+`. Sin valor, se ocultan los botones de WhatsApp |
+   | `SITE_EMAIL` | Opcional. Correo público (no recibe avisos) |
+   | `QUOTE_NOTIFY_EMAIL` | Opcional. Destinatario interno de avisos de cotización (requiere `RESEND_API_KEY`). Sin valor, solo se registran en consola |
+   | `SITE_PHONE` | Opcional. Teléfono público |
+   | `SITE_ADDRESS` | Opcional. Dirección pública |
+   | `SITE_HOURS` | Opcional. Horario comercial |
+   | `AI_ENABLED` | `true` activa funciones de IA (apagado por defecto, sin interfaz para clientes) |
    | `STORAGE_DIR` | `/data` |
    | `ADMIN_EMAIL` | Correo del administrador inicial |
    | `ADMIN_PASSWORD` | Contraseña del administrador (mínimo 10 caracteres) |

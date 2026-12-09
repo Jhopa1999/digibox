@@ -27,7 +27,7 @@ export function DieForm({ die, products }: { die?: D; products: { id: string; na
         <div className="grid gap-2 sm:grid-cols-2">{products.map((p) => <Check key={p.id} name={`prod_${p.id}`} label={`${p.name} (${p.code})`} defaultChecked={die?.products.some((x) => x.productId === p.id)} />)}</div>
       </Card>
       <Card title={die ? "Subir más archivos de referencia" : "Fotografías o archivos de referencia"}>
-        <input type="file" name="files" accept="image/*" multiple className="text-sm file:mr-3 file:rounded-full file:border-0 file:bg-ink file:px-4 file:py-1.5 file:text-paper" />
+        <input type="file" name="files" accept="image/*" multiple className="text-sm file:mr-3 file:rounded-md file:border-0 file:bg-graphite file:px-4 file:py-1.5 file:text-white" />
       </Card>
       <div className="sticky bottom-0 -mx-5 border-t border-line bg-paper/95 px-5 py-4 backdrop-blur lg:-mx-10 lg:px-10"><button className="btn btn-primary">Guardar guía</button></div>
     </AdminForm>

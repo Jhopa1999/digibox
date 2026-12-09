@@ -12,11 +12,11 @@ export default async function Materiales() {
   return (
     <div className="max-w-5xl">
       <PageHead title="Materiales" action={{ href: "/admin/materiales/nuevo", label: "Nuevo material" }} />
-      <div className="divide-y divide-line rounded-2xl border border-line bg-white">
+      <div className="divide-y divide-line card">
         {mats.map((m) => (
-          <Link key={m.id} href={`/admin/materiales/${m.id}`} className="flex flex-wrap items-center gap-4 p-4 hover:bg-paper">
-            <div className="h-14 w-14 overflow-hidden rounded-xl bg-paper-2"><Photo asset={m.images[0]?.asset} sizes="56px" className="h-full w-full" /></div>
-            <div className="flex-1"><p className="font-medium">{m.name}</p><p className="text-xs text-graphite">{m.code} · {m.kind} · {list(m.gauges).join(", ")} · {m._count.products} producto(s)</p></div>
+          <Link key={m.id} href={`/admin/materiales/${m.id}`} className="flex flex-wrap items-center gap-4 p-4 hover:bg-mint">
+            <div className="h-14 w-14 overflow-hidden rounded-xl bg-mint"><Photo asset={m.images[0]?.asset} sizes="56px" className="h-full w-full" /></div>
+            <div className="flex-1"><p className="font-medium">{m.name}</p><p className="text-xs text-muted">{m.code} · {m.kind} · {list(m.gauges).join(", ")} · {m._count.products} producto(s)</p></div>
             <Badge on={m.available} yes="Disponible" no="No disponible" />
           </Link>
         ))}

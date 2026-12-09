@@ -1,0 +1,114 @@
+[
+  {
+    "foreground": "graphite",
+    "background": "white",
+    "ratio": 15.82,
+    "AA_normal": true,
+    "AA_nontext": true
+  },
+  {
+    "foreground": "jade",
+    "background": "white",
+    "ratio": 5.39,
+    "AA_normal": true,
+    "AA_nontext": true
+  },
+  {
+    "foreground": "white",
+    "background": "jade",
+    "ratio": 5.39,
+    "AA_normal": true,
+    "AA_nontext": true
+  },
+  {
+    "foreground": "jade-dark",
+    "background": "white",
+    "ratio": 7.69,
+    "AA_normal": true,
+    "AA_nontext": true
+  },
+  {
+    "foreground": "ink-muted",
+    "background": "white",
+    "ratio": 6.35,
+    "AA_normal": true,
+    "AA_nontext": true
+  },
+  {
+    "foreground": "graphite",
+    "background": "leaf",
+    "ratio": 6.92,
+    "AA_normal": true,
+    "AA_nontext": true
+  },
+  {
+    "foreground": "white",
+    "background": "leaf",
+    "ratio": 2.28,
+    "AA_normal": false,
+    "AA_nontext": false
+  },
+  {
+    "foreground": "dark-text",
+    "background": "dark-surface",
+    "ratio": 13.06,
+    "AA_normal": true,
+    "AA_nontext": true
+  },
+  {
+    "foreground": "dark-primary",
+    "background": "dark-surface",
+    "ratio": 9.2,
+    "AA_normal": true,
+    "AA_nontext": true
+  },
+  {
+    "foreground": "control-border",
+    "background": "white",
+    "ratio": 3.35,
+    "AA_normal": false,
+    "AA_nontext": true
+  },
+  {
+    "foreground": "focus",
+    "background": "white",
+    "ratio": 5.78,
+    "AA_normal": true,
+    "AA_nontext": true
+  },
+  {
+    "foreground": "ai",
+    "background": "ai-bg",
+    "ratio": 6.53,
+    "AA_normal": true,
+    "AA_nontext": true
+  },
+  {
+    "foreground": "danger",
+    "background": "danger-bg",
+    "ratio": 6.46,
+    "AA_normal": true,
+    "AA_nontext": true
+  },
+  {
+    "foreground": "warning",
+    "background": "warning-bg",
+    "ratio": 6.15,
+    "AA_normal": true,
+    "AA_nontext": true
+  },
+  {
+    "foreground": "success",
+    "background": "success-bg",
+    "ratio": 6.43,
+    "AA_normal": true,
+    "AA_nontext": true
+  },
+  {
+    "foreground": "info",
+    "background": "info-bg",
+    "ratio": 6.29,
+    "AA_normal": true,
+    "AA_nontext": true
+  }
+]
