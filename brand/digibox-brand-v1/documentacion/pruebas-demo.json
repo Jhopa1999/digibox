@@ -1,0 +1,39 @@
+[
+  {
+    "test": "overflow 320px",
+    "passed": true
+  },
+  {
+    "test": "overflow 375px",
+    "passed": true
+  },
+  {
+    "test": "overflow 768px",
+    "passed": true
+  },
+  {
+    "test": "overflow 1024px",
+    "passed": true
+  },
+  {
+    "test": "overflow 1440px",
+    "passed": true
+  },
+  {
+    "test": "filtro y restablecer",
+    "passed": true
+  },
+  {
+    "test": "preseleccion, errores y confirmacion local",
+    "passed": true
+  },
+  {
+    "test": "cambio de tema",
+    "passed": true
+  },
+  {
+    "test": "sin errores JS",
+    "passed": true,
+    "errors": []
+  }
+]
