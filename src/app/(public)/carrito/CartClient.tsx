@@ -37,6 +37,10 @@ export function CartClient({ cart }: { cart: CartView }) {
     } else setMsg({ kind: "error", text: res.error ?? "No pudimos crear la cotización." });
   };
 
+  const payBlock = cart.hasIssues ? "Corrige las líneas con avisos para pagar."
+    : cart.shippingPending ? "El envío aún no está definido: pide una cotización con este carrito."
+    : "";
+
   if (cart.lines.length === 0) {
     return (
       <div>
@@ -87,8 +91,14 @@ export function CartClient({ cart }: { cart: CartView }) {
         </dl>
         <p className="mt-2 text-xs text-muted">IVA incluido (19 %). {cart.shippingPending ? "Envío: por definir. Te confirmamos el valor del envío antes de cobrar." : "Envío fijo, IVA incluido."}</p>
         {cart.hasIssues && <p className="mt-3 text-sm text-warning">Corrige o quita las líneas con avisos para continuar. No se cuentan en el total.</p>}
-        <button type="button" className="btn btn-primary mt-5 w-full" disabled aria-describedby="pago-nota">Pagar</button>
-        <p id="pago-nota" className="mt-2 text-center text-xs text-muted">Pago en línea próximamente</p>
+        {payBlock ? (
+          <>
+            <button type="button" className="btn btn-primary mt-5 w-full" disabled aria-describedby="pago-nota">Pagar</button>
+            <p id="pago-nota" className="mt-2 text-center text-xs text-muted">{payBlock}</p>
+          </>
+        ) : (
+          <Link href="/checkout" className="btn btn-primary mt-5 w-full">Pagar</Link>
+        )}
         <button type="button" className="btn btn-secondary mt-4 w-full" disabled={busy || cart.hasIssues} onClick={toQuote}>Solicitar cotización con este carrito</button>
         {msg && <p role={msg.kind === "ok" ? "status" : "alert"} className={`alert mt-4 text-sm ${msg.kind === "ok" ? "alert-success" : "alert-error"}`}>{msg.text}</p>}
       </aside>

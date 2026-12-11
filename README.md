@@ -28,6 +28,10 @@ Cambiar estas contraseñas antes de publicar. Cada usuario del panel puede cambi
 | Ruta | Para qué sirve |
 |---|---|
 | `/cuenta` | Clientes: registro, ingreso, perfil, direcciones, facturación y seguridad. Un cliente nuevo queda en revisión hasta que el equipo lo aprueba. |
+| `/checkout` | Clientes aprobados: elegir dirección y pagar con Wompi (requiere envío fijo mayor que 0 en ajustes). |
+| `/cuenta/pedidos` | Clientes: historial de pedidos y estado del pago. |
+| `/admin/pedidos` | Pedidos y pagos (administrador y comercial). |
+| `/api/pagos/wompi` | Webhook de eventos de Wompi (público, protegido por firma). |
 | `/admin/clientes` | Aprobar, rechazar o suspender clientes (administrador y comercial). |
 | `/admin/ajustes` | Valor de envío fijo (solo administrador). |
 | `/admin/inicio` | Las tres fotos del encabezado del inicio. Si falta una, se usa un producto destacado. |
@@ -43,7 +47,11 @@ NODE_PATH=<ruta con playwright>/node_modules node scripts/tests/clientes.mjs   #
 node scripts/tests/no-guias.mjs                                                # el sitio público no revela guías
 NODE_PATH=<ruta con playwright>/node_modules node scripts/tests/precios.mjs    # precios solo para aprobados, caché y edición en el panel
 npx tsx scripts/tests/precios-calculo.ts                                       # lógica pura de precios (sin servidor)
+npx tsx scripts/tests/wompi-firma.ts                                           # firmas de Wompi con vectores públicos (sin servidor)
+NODE_PATH=<ruta con playwright>/node_modules node --env-file=.env scripts/tests/pagos.mjs           # checkout y webhook (eventos simulados)
+NODE_PATH=<ruta con playwright>/node_modules node --env-file=.env scripts/tests/wompi-sandbox.mjs   # transacciones reales en el sandbox de Wompi
 ```
+Para las pruebas de pagos, el servidor se inicia con las mismas variables: `node --env-file=.env node_modules/.bin/next start`.
 Las pruebas que modifican datos (`panel`, `precios`) los restauran al terminar; reinicia con `npm run db:reset` antes de una corrida completa.
 
 ## Marca
@@ -91,11 +99,18 @@ Más detalle en [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md) y [docs/FASE-2.md](
    | `RESEND_API_KEY` | Opcional. Envía correos de avisos (cotizaciones y estado de clientes). Sin valor, solo se registran en consola |
    | `MAIL_FROM` | Opcional. Remitente de esos correos |
    | `AI_ENABLED` | `true` activa funciones de IA (apagado por defecto, sin interfaz para clientes) |
+   | `WOMPI_ENV` | `sandbox` (pruebas) o `production` |
+   | `WOMPI_PUBLIC_KEY` | Llave pública de Wompi (comercios.wompi.co, Desarrolladores) |
+   | `WOMPI_PRIVATE_KEY` | Llave privada de Wompi. Solo servidor |
+   | `WOMPI_EVENTS_SECRET` | Secreto de eventos de Wompi. Valida la firma del webhook |
+   | `WOMPI_INTEGRITY_SECRET` | Secreto de integridad de Wompi. Firma el monto del pago |
    | `STORAGE_DIR` | `/data` |
    | `ADMIN_EMAIL` | Correo del administrador inicial |
    | `ADMIN_PASSWORD` | Contraseña del administrador (mínimo 10 caracteres) |
 
-4. **Build command:** `npm run build`. **Start command:** `npm start`.
+4. **Pagos con Wompi.** En comercios.wompi.co, Desarrolladores, campo «URL de Eventos», registra `<SITE_URL>/api/pagos/wompi`. En producción: `https://digibox-production.up.railway.app/api/pagos/wompi`. Sandbox y producción tienen cada uno su propia URL de eventos, su secreto y sus llaves. Para pasar de sandbox a producción: cambia `WOMPI_ENV` a `production`, carga las cuatro llaves de producción, registra la URL de eventos en el ambiente de producción y haz un pago real de monto bajo para verificar. Con el envío fijo en 0 el pago en línea queda bloqueado (se fija en `/admin/ajustes`).
+
+5. **Build command:** `npm run build`. **Start command:** `npm start`.
 
 Al iniciar, `npm start` sincroniza el esquema, crea el administrador y las categorías base si la base está vacía, y levanta el sitio. Cuando `DATABASE_URL` empieza con `postgres`, el esquema usa PostgreSQL automáticamente.
 

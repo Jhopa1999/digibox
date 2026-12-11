@@ -24,6 +24,7 @@ QuoteRequest 1─N QuoteItem ─► Product, Material, Die
 User (ADMIN | COMERCIAL)
 Customer 1─N Address, 1─N QuoteRequest   (clientes del sitio, separados de User)
 Product, Material 1─N PriceTier   (escalas de precio por producto, material y calibre)
+Customer 1─N Order 1─N OrderItem, 1─N Payment   (pedidos con líneas congeladas y pagos de Wompi)
 Setting (clave/valor, p. ej. shippingFlatCop)
 HomeImage (slot 0..2) ─N─1 MediaAsset   (fotos del encabezado del inicio)
 ```
@@ -36,6 +37,7 @@ Decisiones clave:
 - **Clientes.** `Customer` guarda razón social, NIT, estado de aprobación y datos de facturación; `Address` las direcciones de entrega; `Setting` los valores editables como el envío fijo (`shippingFlatCop`); `HomeImage` las tres fotos del inicio, con respaldo en productos destacados si falta alguna.
 - **Dos sesiones separadas.** El equipo usa la cookie `digibox_session` y los clientes `digibox_customer` (JWT con audiencia `customer`, mismo `AUTH_SECRET`). `getSession()` del panel rechaza cualquier token con audiencia, así que una sesión de cliente nunca abre `/admin`. Al cambiar la contraseña de un usuario interno se guarda `User.passwordChangedAt` y se invalidan las demás sesiones emitidas antes. Los clientes funcionan igual: el JWT lleva `iat`, `Customer.passwordChangedAt` revoca sesiones anteriores y `getCustomer()` devuelve null para clientes SUSPENDIDOS (RECHAZADO conserva solo lectura vía `requireWritableCustomer`). En producción `AUTH_SECRET` es obligatorio (`src/lib/secret.ts`). El registro tiene límite por IP y el ingreso por correo+IP, en memoria (no compartido entre instancias).
 - **Precios por volumen.** `PriceTier` (producto, material, calibre, `fromQty`, `unitPrice` COP entero con IVA incluido). Solo se leen con `getPricesForViewer()`, que devuelve `null` si el visitante no es un cliente aprobado, y las páginas públicas son `force-dynamic`. Ver [FASE-2.md](FASE-2.md).
+- **Pedidos y pagos (Wompi).** `Order` congela líneas, facturación y dirección de entrega al pagar; `Payment` guarda cada intento con su referencia única. El estado del pago solo cambia por el evento firmado en `POST /api/pagos/wompi` (`src/lib/payment-events.ts`, idempotente y atómico); `/pago/resultado` solo informa. La firma de integridad del Web Checkout y la verificación de eventos están en `src/lib/wompi.ts` (puro, sin base de datos). Variables: `WOMPI_ENV`, `WOMPI_PUBLIC_KEY`, `WOMPI_PRIVATE_KEY`, `WOMPI_EVENTS_SECRET`, `WOMPI_INTEGRITY_SECRET` (sin valores en el repositorio). URL de eventos a registrar en Wompi: `<SITE_URL>/api/pagos/wompi` (producción: `https://digibox-production.up.railway.app/api/pagos/wompi`), una por ambiente. Con envío 0 no se paga en línea. Detalle en [FASE-2.md](FASE-2.md).
 - **Guías internas.** `Die` y sus costos solo existen en el panel; el sitio público y la cuenta del cliente no los muestran.
 - Listas como colores, calibres, etiquetas y especificaciones se guardan como JSON en texto, compatible con SQLite. En PostgreSQL pueden migrarse a `jsonb` si se necesitan consultas sobre ellas.
 
