@@ -22,18 +22,19 @@ export function Card({ title, children, hint }: { title?: string; hint?: string;
   );
 }
 
-export function Field({ label, name, defaultValue, type = "text", required, hint, rows, placeholder, className = "" }: {
-  label: string; name: string; defaultValue?: string | number | null; type?: string; required?: boolean; hint?: string; rows?: number; placeholder?: string; className?: string;
+export function Field({ label, name, defaultValue, type = "text", required, hint, rows, placeholder, className = "", id }: {
+  label: string; name: string; defaultValue?: string | number | null; type?: string; required?: boolean; hint?: string; rows?: number; placeholder?: string; className?: string; id?: string;
 }) {
+  const fid = id ?? name;
   return (
     <div className={className}>
-      <label className="label" htmlFor={name}>{label}{required && " *"}</label>
+      <label className="label" htmlFor={fid}>{label}{required && " *"}</label>
       {rows ? (
-        <textarea id={name} name={name} rows={rows} defaultValue={defaultValue ?? ""} required={required} placeholder={placeholder} className="field" aria-describedby={hint ? `${name}-hint` : undefined} />
+        <textarea id={fid} name={name} rows={rows} defaultValue={defaultValue ?? ""} required={required} placeholder={placeholder} className="field" aria-describedby={hint ? `${fid}-hint` : undefined} />
       ) : (
-        <input id={name} name={name} type={type} defaultValue={defaultValue ?? ""} required={required} placeholder={placeholder} className="field" aria-describedby={hint ? `${name}-hint` : undefined} />
+        <input id={fid} name={name} type={type} defaultValue={defaultValue ?? ""} required={required} placeholder={placeholder} className="field" aria-describedby={hint ? `${fid}-hint` : undefined} />
       )}
-      {hint && <p id={`${name}-hint`} className="help">{hint}</p>}
+      {hint && <p id={`${fid}-hint`} className="help">{hint}</p>}
     </div>
   );
 }
