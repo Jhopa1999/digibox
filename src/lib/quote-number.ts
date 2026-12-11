@@ -1,6 +1,8 @@
 import { db } from "./db";
 
-export async function nextQuoteNumber() {
-  const last = await db.quoteRequest.aggregate({ _max: { number: true } });
+type Reader = Pick<typeof db, "quoteRequest">;
+
+export async function nextQuoteNumber(client: Reader = db) {
+  const last = await client.quoteRequest.aggregate({ _max: { number: true } });
   return (last._max.number ?? 1000) + 1;
 }

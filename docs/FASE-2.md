@@ -105,6 +105,12 @@ Solo clientes `APROBADO`. Todas las acciones (`addToCart`, `updateCartQty`, `rem
 - Cada lectura reevalúa las líneas. Una línea con aviso (producto desactivado, material no disponible, sin precio, bajo mínimo) no cuenta en los totales y bloquea la solicitud de cotización.
 - `ProductMaterial.restriction` es texto libre y no se valida automáticamente.
 
+### Conversión a cotización
+`convertCartToQuote` crea una `QuoteRequest` vinculada al cliente con las líneas del carrito (no hay pago). En una sola transacción vacía esas líneas (si otro envío ya las vació, se revierte y avisa), calcula el consecutivo y crea la cotización; si el número choca con otra cotización simultánea (`P2002`) reintenta. `addToCart` suma con `increment` para no perder clics simultáneos.
+
+### Rendimiento
+La cabecera pública muestra el conteo del carrito, así que `PublicLayout` lee la cookie de sesión y todas las páginas públicas se renderizan por petición (ya ocurría en catálogo y ficha por los precios). Es una decisión aceptada por el tamaño del sitio. Si hiciera falta caché estática, el conteo se movería a un componente cliente.
+
 ### Totales
 Subtotal de las líneas válidas, con IVA del 19 % incluido (no se suma IVA aparte; la pantalla dice «IVA incluido»). Envío desde `Setting.shippingFlatCop` (ajustes del panel): con 0 se muestra «Envío: por definir» y no se suma, nunca como gratis; con un valor mayor que 0 se suma al total. Lógica pura en `src/lib/cart-totals.ts`.
 

@@ -163,6 +163,41 @@ try {
   assert.equal((await cartRows(email))[0].quantity, 1000);
   ok("servidor rechaza bajo mínimo, no múltiplo, material incompatible o no disponible, calibre inválido, sin precio y bajo la primera escala");
 
+  // (2b) Propiedad de las líneas: otro cliente aprobado no puede modificar ni borrar líneas ajenas
+  const rmPage = await ctx.newPage();
+  captureActions(rmPage, acts);
+  await db.cartItem.create({ data: { cartId: (await db.cart.findFirst({ where: { customer: { email } } })).id, productId: cj.id, materialId: kraft.id, gauge: "250 g", quantity: 1000 } });
+  await rmPage.goto(`${BASE}/carrito`);
+  await rmPage.getByRole("button", { name: /^Quitar Caja plegadiza/ }).last().click();
+  await rmPage.waitForFunction(() => document.querySelectorAll('ul[aria-label="Líneas del carrito"] > li').length === 1);
+  assert.ok(acts.remove, "id de la acción de quitar capturado");
+  assert.equal((await cartRows(email)).length, 1);
+  await rmPage.close();
+  const emailB = await makeCustomer("otr", "APROBADO");
+  const cb = await login(emailB);
+  const cartB = await db.cart.create({ data: { customer: { connect: { email: emailB } } } });
+  const lineB = await db.cartItem.create({ data: { cartId: cartB.id, productId: cj.id, materialId: sbs.id, gauge: "350 g", quantity: 2000 } });
+  const ownA = (await cartRows(email))[0];
+  for (const [who, c, target, mine] of [["B sobre línea de A", cb.ctx, ownA, ownA], ["A sobre línea de B", ctx, lineB, lineB]]) {
+    const u = await callAction(c, acts.update, [target.id, 3000]);
+    assert.ok(!u.ok && /ya no está/.test(u.text), `${who}: update debe rechazar (${u.text.slice(0, 120)})`);
+    const r = await callAction(c, acts.remove, [target.id]);
+    const after = await db.cartItem.findUnique({ where: { id: mine.id } });
+    assert.ok(after && after.quantity === mine.quantity, `${who}: la línea ajena no cambia ni se borra (${r.text.slice(0, 120)})`);
+  }
+  assert.equal((await cartRows(email)).length, 1);
+  ok("un cliente aprobado no puede modificar ni borrar líneas de otro");
+
+  // (2c) Tope de 30 líneas
+  const emailC = await makeCustomer("tope", "APROBADO");
+  const cc = await login(emailC);
+  const cartC = await db.cart.create({ data: { customer: { connect: { email: emailC } } } });
+  await db.cartItem.createMany({ data: Array.from({ length: 30 }, (_, i) => ({ cartId: cartC.id, productId: cj.id, materialId: sbs.id, gauge: `x${i}`, quantity: 1000 })) });
+  const capRes = await callAction(cc.ctx, acts.add, [{ ...base, materialId: kraft.id, gauge: "250 g", quantity: 1000 }]);
+  assert.ok(!capRes.ok && /hasta 30/.test(capRes.text), `tope: debe rechazar (${capRes.text.slice(0, 120)})`);
+  assert.equal(await db.cartItem.count({ where: { cartId: cartC.id } }), 30);
+  ok("el carrito rechaza la línea 31");
+
   // (3) Precio manipulado desde el cliente ignorado
   const pw = await ctx.newPage();
   await pw.route("**/producto/**", async (route) => {
@@ -247,13 +282,13 @@ try {
         }
         assert.ok(!/IVA incluido/.test(body) && !/Desde \$/.test(body), `${label}: ${p} (${kind}) con IVA/Desde`);
         assert.ok(!/Agregar al carrito/.test(body) && !/Pago en línea/.test(body), `${label}: ${p} (${kind}) expone el carrito`);
-        assert.ok(!/Carrito \(/.test(body), `${label}: ${p} (${kind}) con indicador`);
+        assert.ok(!/Carrito, \d+ art/.test(body) && !/href\\?"?[:=]\\?"\/carrito\\?"/.test(body.replace(/\s/g, "")), `${label}: ${p} (${kind}) con indicador`);
       }
     }
   }
-  const noActions = async (label, c) => {
-    for (const act of [acts.add, acts.update]) {
-      const r = await callAction(c, act, act === acts.add ? [base] : [rowId, 1000]);
+  const noActions = async (label, c, itemId = rowId) => {
+    for (const act of [acts.add, acts.update, acts.remove]) {
+      const r = await callAction(c, act, act === acts.add ? [base] : act === acts.update ? [itemId, 1000] : [itemId]);
       assert.ok(!r.ok, `${label}: acción debe rechazar`);
     }
   };
@@ -282,7 +317,7 @@ try {
   await pg.getByRole("button", { name: "Pagar" }).waitFor();
   await db.customer.update({ where: { email }, data: { status: "SUSPENDIDO" } });
   await assertDenied("suspendido con artículos", ctx.request);
-  await noActions("suspendido", ctx);
+  await noActions("suspendido", ctx, (await cartRows(email))[0].id);
   assert.equal((await cartRows(email)).length, 1, "los artículos siguen guardados");
   await pg.goto(`${BASE}/carrito`);
   await pg.getByText("El carrito es para clientes aprobados").waitFor();

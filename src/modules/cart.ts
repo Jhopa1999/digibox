@@ -35,6 +35,8 @@ export type CartLine = {
 export type CartView = { lines: CartLine[]; count: number; hasIssues: boolean } & CartTotals;
 export type CartResult = { ok: boolean; error?: string; suggestQuote?: boolean; quoteNumber?: number };
 
+class CartChangedError extends Error {}
+
 const MAX_CART_LINES = 30;
 const MAX_QTY = 100_000_000;
 
@@ -119,7 +121,8 @@ export async function addToCart(input: { productId: string; materialId: string; 
   if (quantity > MAX_QTY) return { ok: false, error: "Cantidad demasiado alta." };
   const res = await checkLine({ productId: d.productId, materialId: d.materialId, gauge: d.gauge, quantity });
   if (!res.ok) return res;
-  await db.cartItem.upsert({ where: { cartId_productId_materialId_gauge: key }, create: { ...key, quantity }, update: { quantity } });
+  // increment evita perder una suma si dos clics llegan a la vez
+  await db.cartItem.upsert({ where: { cartId_productId_materialId_gauge: key }, create: { ...key, quantity: d.quantity }, update: { quantity: { increment: d.quantity } } });
   return { ok: true };
 }
 
@@ -158,33 +161,48 @@ export async function convertCartToQuote(): Promise<CartResult> {
   if (!cart || cart.count === 0) return { ok: false, error: "Tu carrito está vacío." };
   if (cart.hasIssues) return { ok: false, error: "Corrige o quita las líneas con problemas antes de continuar." };
   const dies = await db.productDie.findMany({ where: { productId: { in: cart.lines.map((l) => l.productId) }, die: { status: "EXISTENTE" } } });
-  const number = await nextQuoteNumber();
-  await db.$transaction([
-    db.quoteRequest.create({
-      data: {
-        number,
-        customerId: customer.id,
-        name: customer.contactName,
-        company: customer.companyName,
-        phone: customer.phone,
-        email: customer.email,
-        comments: "[Creada desde el carrito]",
-        items: {
-          create: cart.lines.map((l) => ({
-            productId: l.productId,
-            productName: `${l.name} (${l.code})`,
-            materialId: l.materialId,
-            quantity: l.quantity,
-            customSize: l.gauge ? `Calibre ${l.gauge}` : "",
-            needsNewDie: false,
-            dieId: dies.find((d) => d.productId === l.productId)?.dieId ?? null,
-          })),
-        },
-        history: { create: { status: "NUEVA" } },
-      },
-    }),
-    db.cartItem.deleteMany({ where: { cart: { customerId: customer.id } } }),
-  ]);
+  const lineIds = cart.lines.map((l) => l.id);
+  let number = 0;
+  // Todo en una transacción: el carrito se vacía primero (un segundo envío encuentra 0 líneas y se revierte)
+  // y el consecutivo se calcula dentro; si dos cotizaciones chocan en el número, se reintenta.
+  for (let attempt = 0; attempt < 5; attempt++) {
+    try {
+      number = await db.$transaction(async (tx) => {
+        const removed = await tx.cartItem.deleteMany({ where: { id: { in: lineIds }, cart: { customerId: customer.id } } });
+        if (removed.count !== lineIds.length) throw new CartChangedError();
+        const n = await nextQuoteNumber(tx);
+        await tx.quoteRequest.create({
+          data: {
+            number: n,
+            customerId: customer.id,
+            name: customer.contactName,
+            company: customer.companyName,
+            phone: customer.phone,
+            email: customer.email,
+            comments: "[Creada desde el carrito]",
+            items: {
+              create: cart.lines.map((l) => ({
+                productId: l.productId,
+                productName: `${l.name} (${l.code})`,
+                materialId: l.materialId,
+                quantity: l.quantity,
+                customSize: l.gauge ? `Calibre ${l.gauge}` : "",
+                needsNewDie: false,
+                dieId: dies.find((d) => d.productId === l.productId)?.dieId ?? null,
+              })),
+            },
+            history: { create: { status: "NUEVA" } },
+          },
+        });
+        return n;
+      });
+      break;
+    } catch (e) {
+      if (e instanceof CartChangedError) return { ok: false, error: "Tu carrito cambió. Revísalo e inténtalo de nuevo." };
+      if ((e as { code?: string })?.code === "P2002" && attempt < 4) continue;
+      throw e;
+    }
+  }
   await notifySales(`Nueva cotización #${number}`, `${customer.contactName} (${customer.companyName}) desde el carrito\n${customer.phone} · ${customer.email}\n\n${cart.lines.map((l) => `- ${l.name} (${l.code}), ${l.materialName}: ${l.quantity}`).join("\n")}\n\n${SITE.url}/admin/cotizaciones`);
   return { ok: true, quoteNumber: number };
 }
