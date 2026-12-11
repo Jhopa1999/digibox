@@ -6,6 +6,7 @@ const LINKS = [
   { href: "/cuenta/perfil", label: "Perfil" },
   { href: "/cuenta/facturacion", label: "Facturación" },
   { href: "/cuenta/direcciones", label: "Direcciones" },
+  { href: "/cuenta/pedidos", label: "Mis pedidos" },
   { href: "/cuenta/seguridad", label: "Seguridad" },
 ];
 
