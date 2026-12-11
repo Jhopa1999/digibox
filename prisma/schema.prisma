@@ -97,6 +97,7 @@ model Product {
   dies        ProductDie[]
   quoteItems  QuoteItem[]
   priceTiers  PriceTier[]
+  cartItems   CartItem[]
 }
 
 model ProductImage {
@@ -128,6 +129,7 @@ model Material {
   products    ProductMaterial[]
   quoteItems  QuoteItem[]
   priceTiers  PriceTier[]
+  cartItems   CartItem[]
 }
 
 model MaterialImage {
@@ -300,6 +302,7 @@ model Customer {
 
   addresses Address[]
   quotes    QuoteRequest[]
+  cart      Cart?
 }
 
 model Address {
@@ -322,4 +325,31 @@ model Address {
 model Setting {
   key   String @id
   value String
+}
+
+// ───────── Carrito (Fase 2, etapa 3): solo clientes APROBADOS ─────────
+// No guarda precios: se recalculan siempre en servidor desde PriceTier.
+// La etapa 4 creará Order/OrderItem (con precio congelado) a partir de estas líneas.
+model Cart {
+  id         String   @id @default(cuid())
+  customerId String   @unique
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  items      CartItem[]
+}
+
+model CartItem {
+  id         String   @id @default(cuid())
+  cartId     String
+  cart       Cart     @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  productId  String
+  product    Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  materialId String
+  material   Material @relation(fields: [materialId], references: [id], onDelete: Cascade)
+  gauge      String   @default("") // "" = producto sin calibre
+  quantity   Int
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  @@unique([cartId, productId, materialId, gauge])
 }

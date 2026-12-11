@@ -7,6 +7,8 @@ import { putFile } from "@/lib/media";
 import { notifySales } from "@/lib/notify";
 import { SITE } from "@/lib/site";
 import { getCustomer } from "@/lib/customer-auth";
+import { validateLine, QUOTE_OPTIONS } from "@/lib/order-rules";
+import { nextQuoteNumber as nextNumber } from "@/lib/quote-number";
 
 export type QuoteState = { ok: boolean; number?: number; error?: string; fieldErrors?: Record<string, string>; values?: Record<string, string> };
 
@@ -35,11 +37,6 @@ const ALLOWED_EXT: Record<string, string> = {
 const MAX_FILES = 5;
 const MAX_FILE = 10 * 1024 * 1024;
 
-async function nextNumber() {
-  const last = await db.quoteRequest.aggregate({ _max: { number: true } });
-  return (last._max.number ?? 1000) + 1;
-}
-
 export async function submitQuote(_: QuoteState, fd: FormData): Promise<QuoteState> {
   if (fd.get("website")) return { ok: true, number: 0 }; // honeypot
 
@@ -58,16 +55,14 @@ export async function submitQuote(_: QuoteState, fd: FormData): Promise<QuoteSta
   // Validar cantidades mínimas contra datos estructurados del producto
   const products = await db.product.findMany({
     where: { id: { in: parsed.data.map((i) => i.productId) }, active: true },
-    include: { materials: true, dies: { include: { die: true } } },
+    include: { materials: { include: { material: true } }, dies: { include: { die: true } } },
   });
   const itemsData = [];
   for (const it of parsed.data) {
     const p = products.find((x) => x.id === it.productId);
     if (!p) return { ok: false, values: keep(fd), error: "Uno de los productos ya no está disponible." };
-    const pm = it.materialId ? p.materials.find((m) => m.materialId === it.materialId) : null;
-    if (it.materialId && !pm) return { ok: false, values: keep(fd), error: `El material elegido no es compatible con ${p.name}.` };
-    const min = pm?.minQtyOverride ?? p.minOrderQty;
-    if (it.quantity < min) return { ok: false, values: keep(fd), error: `${p.name}: la cantidad mínima de fabricación es ${min.toLocaleString("es-CO")} ${p.unit}.` };
+    const check = validateLine(p, { materialId: it.materialId, quantity: it.quantity }, QUOTE_OPTIONS);
+    if (!check.ok) return { ok: false, values: keep(fd), error: check.message };
     const existing = p.dies.find((d) => d.die.status === "EXISTENTE");
     itemsData.push({
       productId: p.id,
