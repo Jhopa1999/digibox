@@ -109,7 +109,8 @@ try {
   assert.ok(t.includes(norm(cop(p1000 * 1000))), "total de línea a 1.000");
   assert.ok(t.includes("IVA incluido"));
   assert.ok(t.includes("por definir"), "envío por definir con shippingFlatCop 0");
-  assert.ok(t.includes("Pago en línea próximamente"));
+  assert.ok(t.includes("El envío aún no está definido"), "con envío 0 el pago queda bloqueado con motivo");
+  assert.equal(await pg.locator('a[href="/checkout"]').count(), 0, "sin enlace a checkout con envío 0");
   assert.ok(await pg.getByRole("button", { name: "Pagar" }).isDisabled());
   assert.ok(!t.includes("Envío gratis") && !/Envío\s*\$\s*0/.test(t), "no cobra ni muestra $0 como gratis");
   const rowId = (await cartRows(email))[0].id;
@@ -314,7 +315,7 @@ try {
   // Suspendido con artículos: pierde acceso
   assert.equal((await cartRows(email)).length, 1);
   await pg.goto(`${BASE}/carrito`);
-  await pg.getByRole("button", { name: "Pagar" }).waitFor();
+  await pg.locator('button:text-is("Pagar"), a:text-is("Pagar")').first().waitFor();
   await db.customer.update({ where: { email }, data: { status: "SUSPENDIDO" } });
   await assertDenied("suspendido con artículos", ctx.request);
   await noActions("suspendido", ctx, (await cartRows(email))[0].id);
@@ -325,7 +326,7 @@ try {
   ok("suspendido con artículos en el carrito pierde acceso y precios");
   await db.customer.update({ where: { email }, data: { status: "APROBADO" } });
   await pg.goto(`${BASE}/carrito`);
-  await pg.getByRole("button", { name: "Pagar" }).waitFor();
+  await pg.locator('button:text-is("Pagar"), a:text-is("Pagar")').first().waitFor();
   ok("al reactivarlo conserva el carrito");
 
   // (8) Producto sin precio: la ficha ofrece cotizar y no agregar
