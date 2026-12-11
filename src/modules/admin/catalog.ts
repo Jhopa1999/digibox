@@ -3,6 +3,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
+import { setFlash } from "@/lib/flash";
+import { parseUses } from "@/lib/uses";
 import { slugify } from "@/lib/format";
 import { list, parseSpecLines, parseTierLines, splitCsv } from "@/lib/json";
 import { validateTierLines } from "@/lib/pricing";
@@ -63,7 +65,9 @@ export async function saveProduct(id: string | null, fd: FormData): Promise<Resu
     await saveUploads("product", pid!, fd.getAll("files"));
   } catch (e) { return fail(e); }
   bust();
-  redirect(`/admin/productos/${pid}?ok=1`);
+  const slug = (await db.product.findUnique({ where: { id: pid! }, select: { slug: true } }))?.slug;
+  await setFlash({ kind: "ok", text: "Cambios guardados.", ...(slug ? { href: `/producto/${slug}`, linkLabel: "Ver en el sitio" } : {}) });
+  redirect(`/admin/productos/${pid}`);
 }
 
 /** Escalas de precio por material y calibre. Campos: `tiers|<materialId>|<calibre codificado, vacío = todos>`. */
@@ -120,11 +124,15 @@ export async function deleteProduct(id: string) {
 export async function saveCategory(id: string | null, fd: FormData) {
   await requireUser();
   const name = s(fd, "name");
-  if (!name) redirect(`/admin/categorias?error=${encodeURIComponent("El nombre es obligatorio.")}`);
+  if (!name) {
+    await setFlash({ kind: "error", text: "El nombre es obligatorio." });
+    redirect("/admin/categorias");
+  }
   const data = {
     name, slug: await uniqueSlug("category", s(fd, "slug") || name, id ?? undefined),
     description: s(fd, "description"), sortOrder: n(fd, "sortOrder"), active: fd.has("active"),
     seoTitle: s(fd, "seoTitle"), seoDesc: s(fd, "seoDesc"),
+    useCase: parseUses(s(fd, "useCase")).map((u) => u.label).join(", "),
   };
   const cat = id ? await db.category.update({ where: { id }, data }) : await db.category.create({ data });
   const f = fd.get("file");
@@ -141,7 +149,10 @@ export async function saveCategory(id: string | null, fd: FormData) {
 export async function deleteCategory(id: string) {
   await requireUser(["ADMIN"]);
   const count = await db.product.count({ where: { categoryId: id } });
-  if (count > 0) redirect(`/admin/categorias?error=${encodeURIComponent(`No se puede eliminar: tiene ${count} producto(s). Muévelos o desactiva la categoría.`)}`);
+  if (count > 0) {
+    await setFlash({ kind: "error", text: `No se puede eliminar: tiene ${count} producto(s). Muévelos o desactiva la categoría.` });
+    redirect("/admin/categorias");
+  }
   const c = await db.category.delete({ where: { id } });
   if (c.imageId) await gcAsset(c.imageId);
   bust();
@@ -170,7 +181,8 @@ export async function saveMaterial(id: string | null, fd: FormData): Promise<Res
     await saveUploads("material", mid!, fd.getAll("files"));
   } catch (e) { return fail(e); }
   bust();
-  redirect(`/admin/materiales/${mid}?ok=1`);
+  await setFlash({ kind: "ok", text: "Cambios guardados." });
+  redirect(`/admin/materiales/${mid}`);
 }
 
 export async function deleteMaterial(id: string) {
@@ -203,7 +215,8 @@ export async function saveDie(id: string | null, fd: FormData): Promise<Result> 
     await saveUploads("die", did!, fd.getAll("files"));
   } catch (e) { return fail(e); }
   bust();
-  redirect(`/admin/guias/${did}?ok=1`);
+  await setFlash({ kind: "ok", text: "Cambios guardados." });
+  redirect(`/admin/guias/${did}`);
 }
 
 export async function deleteDie(id: string) {

@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { readFlash } from "@/lib/flash";
+import { FlashAlert } from "@/components/FlashAlert";
 
 export function PageHead({ title, action, back }: { title: string; action?: { href: string; label: string }; back?: { href: string; label: string } }) {
   return (
@@ -22,18 +24,19 @@ export function Card({ title, children, hint }: { title?: string; hint?: string;
   );
 }
 
-export function Field({ label, name, defaultValue, type = "text", required, hint, rows, placeholder, className = "" }: {
-  label: string; name: string; defaultValue?: string | number | null; type?: string; required?: boolean; hint?: string; rows?: number; placeholder?: string; className?: string;
+export function Field({ label, name, defaultValue, type = "text", required, hint, rows, placeholder, className = "", id }: {
+  label: string; name: string; defaultValue?: string | number | null; type?: string; required?: boolean; hint?: string; rows?: number; placeholder?: string; className?: string; id?: string;
 }) {
+  const fid = id ?? name;
   return (
     <div className={className}>
-      <label className="label" htmlFor={name}>{label}{required && " *"}</label>
+      <label className="label" htmlFor={fid}>{label}{required && " *"}</label>
       {rows ? (
-        <textarea id={name} name={name} rows={rows} defaultValue={defaultValue ?? ""} required={required} placeholder={placeholder} className="field" aria-describedby={hint ? `${name}-hint` : undefined} />
+        <textarea id={fid} name={name} rows={rows} defaultValue={defaultValue ?? ""} required={required} placeholder={placeholder} className="field" aria-describedby={hint ? `${fid}-hint` : undefined} />
       ) : (
-        <input id={name} name={name} type={type} defaultValue={defaultValue ?? ""} required={required} placeholder={placeholder} className="field" aria-describedby={hint ? `${name}-hint` : undefined} />
+        <input id={fid} name={name} type={type} defaultValue={defaultValue ?? ""} required={required} placeholder={placeholder} className="field" aria-describedby={hint ? `${fid}-hint` : undefined} />
       )}
-      {hint && <p id={`${name}-hint`} className="help">{hint}</p>}
+      {hint && <p id={`${fid}-hint`} className="help">{hint}</p>}
     </div>
   );
 }
@@ -46,10 +49,17 @@ export function Check({ name, label, defaultChecked }: { name: string; label: st
   );
 }
 
-export function Notice({ error }: { error?: string }) {
-  return error ? <p role="alert" className="mb-6 alert alert-error text-sm">{error}</p> : null;
+/** Aviso de un solo uso (cookie flash). Sin parámetros en la URL. */
+export async function Notice() {
+  const flash = await readFlash();
+  return flash ? <FlashAlert flash={flash} /> : null;
 }
 
 export function Badge({ on, yes = "Activo", no = "Inactivo" }: { on: boolean; yes?: string; no?: string }) {
   return <span className={`tag ${on ? "tag-success" : "ring-1 ring-line"}`}>{on ? yes : no}</span>;
+}
+
+/** Barra de guardado fija al pie (útil en formularios largos en móvil). */
+export function SaveBar({ children }: { children: React.ReactNode }) {
+  return <div className="sticky bottom-0 z-10 -mx-5 flex gap-3 border-t border-line bg-paper/95 px-5 py-4 backdrop-blur lg:-mx-10 lg:px-10">{children}</div>;
 }

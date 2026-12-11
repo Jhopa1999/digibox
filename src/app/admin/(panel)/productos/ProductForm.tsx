@@ -1,7 +1,9 @@
 import { AdminForm } from "@/components/admin/AdminForm";
-import { Card, Check, Field } from "@/components/admin/ui";
+import { Card, Check, Field, SaveBar } from "@/components/admin/ui";
+import { PairsEditor, TagField } from "@/components/admin/Editors";
+import { ImageDropzone } from "@/components/admin/ImageDropzone";
 import { saveProduct } from "@/modules/admin/catalog";
-import { specsToLines, tiersToLines, list } from "@/lib/json";
+import { specs, tiers, list } from "@/lib/json";
 import type { Prisma } from "@prisma/client";
 
 type P = Prisma.ProductGetPayload<{ include: { materials: true; dies: true } }>;
@@ -12,7 +14,7 @@ export function ProductForm({ product, cats, mats, dies }: { product?: P; cats: 
   return (
     <AdminForm action={saveProduct.bind(null, product?.id ?? null)} className="space-y-6">
       <Card title="Información básica">
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Nombre" name="name" defaultValue={product?.name} required />
           <Field label="Referencia / código interno" name="code" defaultValue={product?.code} required placeholder="CJ-010" />
           <div>
@@ -29,12 +31,12 @@ export function ProductForm({ product, cats, mats, dies }: { product?: P; cats: 
       </Card>
 
       <Card title="Especificaciones técnicas">
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Medidas" name="dimensions" defaultValue={product?.dimensions} placeholder="20 x 15 x 8 cm" />
-          <Field label="Etiquetas / características destacadas" name="tags" defaultValue={list(product?.tags).join(", ")} hint="Separadas por comas." />
-          <Field label="Colores disponibles" name="colors" defaultValue={list(product?.colors).join(", ")} hint="Separados por comas." />
-          <Field label="Espesores o calibres" name="gauges" defaultValue={list(product?.gauges).join(", ")} hint="Separados por comas. Ej.: 300 g, 2 mm" />
-          <Field label="Especificaciones (una por línea: Etiqueta: valor)" name="specs" defaultValue={specsToLines(product?.specs)} rows={5} className="sm:col-span-2" />
+          <TagField label="Etiquetas / características destacadas" name="tags" defaultValue={list(product?.tags)} />
+          <TagField label="Colores disponibles" name="colors" defaultValue={list(product?.colors)} />
+          <TagField label="Espesores o calibres" name="gauges" defaultValue={list(product?.gauges)} hint="Ej.: 300 g, 2 mm. Presiona Enter o coma para agregar." />
+          <PairsEditor className="sm:col-span-2" legend="Especificaciones" name="specs" aLabel="Especificación" bLabel="Valor de la especificación" aPlaceholder="Ej.: Acabado" bPlaceholder="Ej.: Mate" addLabel="Agregar especificación" defaultRows={specs(product?.specs).map((x) => ({ a: x.label, b: x.value }))} />
           <Field label="Observaciones de fabricación" name="buildNotes" defaultValue={product?.buildNotes} rows={3} className="sm:col-span-2" />
         </div>
       </Card>
@@ -44,7 +46,7 @@ export function ProductForm({ product, cats, mats, dies }: { product?: P; cats: 
           <Field label="Cantidad mínima de pedido" name="minOrderQty" type="number" defaultValue={product?.minOrderQty ?? 500} required />
           <Field label="Unidad de comercialización" name="unit" defaultValue={product?.unit ?? "unidades"} />
           <Field label="Múltiplo de pedido" name="packSize" type="number" defaultValue={product?.packSize ?? 1} hint="Ej.: 100 = en múltiplos de 100." />
-          <Field label="Escalas de cantidad (una por línea: desde: descripción)" name="tiers" defaultValue={tiersToLines(product?.qtyTiers)} rows={3} className="sm:col-span-3" placeholder={"5000: Precio por volumen\n10000: Condiciones especiales"} />
+          <PairsEditor className="sm:col-span-3" legend="Escalas de cantidad" name="tiers" aLabel="Desde cantidad" bLabel="Descripción de la escala" aPlaceholder="Ej.: 5000" bPlaceholder="Ej.: Precio por volumen" aNumeric addLabel="Agregar escala" defaultRows={tiers(product?.qtyTiers).map((t) => ({ a: String(t.from), b: t.label }))} />
         </div>
       </Card>
 
@@ -72,18 +74,15 @@ export function ProductForm({ product, cats, mats, dies }: { product?: P; cats: 
 
       {!product && (
         <Card title="Fotografías" hint="La primera será la imagen principal. Podrás reordenarlas después.">
-          <input type="file" name="files" accept="image/*" multiple className="text-sm file:mr-3 file:rounded-md file:border-0 file:bg-graphite file:px-4 file:py-1.5 file:text-white" />
+          <ImageDropzone />
         </Card>
-      )}
-      {product && (
-        <Card title="Subir más fotografías (opcional)"><input type="file" name="files" accept="image/*" multiple className="text-sm file:mr-3 file:rounded-md file:border-0 file:bg-graphite file:px-4 file:py-1.5 file:text-white" /></Card>
       )}
 
       <Card title="SEO">
         <div className="grid gap-4"><Field label="Título SEO" name="seoTitle" defaultValue={product?.seoTitle} /><Field label="Descripción SEO" name="seoDesc" defaultValue={product?.seoDesc} rows={2} /></div>
       </Card>
 
-      <div className="sticky bottom-0 -mx-5 flex gap-3 border-t border-line bg-paper/95 px-5 py-4 backdrop-blur lg:-mx-10 lg:px-10"><button className="btn btn-primary">Guardar producto</button></div>
+      <SaveBar><button className="btn btn-primary">Guardar producto</button></SaveBar>
     </AdminForm>
   );
 }

@@ -256,10 +256,13 @@ try {
     await pg.getByLabel("Contraseña").fill(pass);
     await pg.getByRole("button", { name: "Ingresar" }).click();
     await pg.waitForURL(`${BASE}/admin`);
+    // El editor del panel serializa a texto «cantidad: precio» en un textarea oculto. Aquí se escribe ese texto crudo
+    // (incluidos formatos que la interfaz no permite) para seguir verificando la validación del servidor.
     const field = () => pg.locator(`textarea[name="${generalName}"]`);
+    const setRaw = (loc, text) => loc.evaluate((el, v) => { el.value = v; }, text);
     const save = async (text, expect) => {
       await pg.goto(`${BASE}/admin/productos/${target.id}`);
-      await field().fill(text);
+      await setRaw(field(), text);
       await pg.getByRole("button", { name: "Guardar precios" }).click();
       await pg.locator(expect === "ok" ? "p[role=status]" : "p[role=alert]").waitFor({ timeout: 10000 });
     };
@@ -292,7 +295,7 @@ try {
     const gaugeField = `tiers|${cjMat.materialId}|${encodeURIComponent("350 g")}`;
     const generalBefore = await db.priceTier.findMany({ where: { productId: cj.id, materialId: cjMat.materialId, gauge: "" }, orderBy: { fromQty: "asc" } });
     await pg.goto(`${BASE}/admin/productos/${cj.id}`);
-    await pg.locator(`textarea[name="${gaugeField}"]`).fill("500: 2222");
+    await setRaw(pg.locator(`textarea[name="${gaugeField}"]`), "500: 2222");
     await pg.getByRole("button", { name: "Guardar precios" }).click();
     await pg.locator("p[role=status]").waitFor({ timeout: 10000 });
     assert.deepEqual((await db.priceTier.findMany({ where: { productId: cj.id, materialId: cjMat.materialId, gauge: "350 g" } })).map((r) => [r.fromQty, r.unitPrice]), [[500, 2222]]);

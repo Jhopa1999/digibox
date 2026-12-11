@@ -17,7 +17,14 @@ export default async function Pedidos() {
       <h1 className="text-4xl">Mis pedidos</h1>
       <div className="mt-8">
         {orders.length === 0 ? (
-          <p className="text-sm text-muted">Aún no tienes pedidos. <Link href="/catalogo" className="font-semibold text-jade underline">Ver catálogo</Link></p>
+          <div className="empty-state">
+            <p className="text-xl font-bold">Aún no tienes pedidos.</p>
+            <p className="mt-2 text-muted">Cuando compres o aceptemos una cotización, el seguimiento aparecerá aquí.</p>
+            <div className="mt-6 flex flex-wrap justify-center gap-3">
+              <Link href="/catalogo" className="btn btn-primary">Ver catálogo</Link>
+              <Link href="/cotizar" className="btn btn-secondary">Cotizar</Link>
+            </div>
+          </div>
         ) : (
           <ul className="divide-y divide-line card" aria-label="Historial de pedidos">
             {orders.map((o) => (

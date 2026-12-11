@@ -19,19 +19,33 @@ export default async function Materiales() {
       <p className="eyebrow">Materiales</p>
       <h1 className="mt-3 text-4xl sm:text-5xl">Materiales para cada empaque</h1>
       <p className="mt-4 max-w-2xl text-muted">No todos los materiales sirven para todos los productos. Cada referencia del catálogo muestra solo las opciones compatibles.</p>
+      {mats.length === 0 && (
+        <div className="empty-state mt-10">
+          <p className="text-xl font-bold">Estamos actualizando los materiales.</p>
+          <p className="mt-2 text-muted">Cuéntanos qué empaque necesitas y te recomendamos el material adecuado.</p>
+          <Link href="/cotizar" className="btn btn-primary mt-6">Cotizar</Link>
+        </div>
+      )}
       <div className="mt-12 space-y-8">
         {mats.map((m, i) => {
           const prods = m.products.map((x) => x.product).filter((x) => x.active);
           return (
             <article key={m.id} id={m.slug} className="grid gap-8 card p-5 sm:p-8 lg:grid-cols-12">
               <div className={`lg:col-span-5 ${i % 2 ? "lg:order-2" : ""}`}>
-                <div className="grid grid-cols-2 gap-3">
-                  {(m.images.length ? m.images : [null]).slice(0, 2).map((im, n) => (
-                    <div key={n} className={`overflow-hidden rounded-[var(--db-radius-lg)] bg-mint ${m.images.length > 1 ? "aspect-square" : "col-span-2 aspect-[4/3]"}`}>
-                      <Photo asset={im?.asset} alt="" sizes="(min-width:1024px) 20vw, 50vw" className="h-full w-full" />
-                    </div>
-                  ))}
-                </div>
+                {m.images.length > 0 ? (
+                  <div className="grid grid-cols-2 gap-3">
+                    {m.images.slice(0, 2).map((im, n) => (
+                      <div key={n} className={`overflow-hidden rounded-[var(--db-radius-lg)] bg-mint ${m.images.length > 1 ? "aspect-square" : "col-span-2 aspect-[4/3]"}`}>
+                        <Photo asset={im.asset} alt="" sizes="(min-width:1024px) 20vw, 50vw" className="h-full w-full" />
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="flex aspect-[4/3] items-center justify-center rounded-[var(--db-radius-lg)] bg-mint" aria-hidden="true">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src="/brand/illustrations/materiales.svg" alt="" width={120} height={120} className="h-2/3 w-auto" />
+                  </div>
+                )}
               </div>
               <div className="lg:col-span-7">
                 <p className="text-xs font-medium uppercase tracking-wider text-muted">{m.kind} · {m.code}</p>

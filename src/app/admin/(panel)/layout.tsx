@@ -15,6 +15,7 @@ const NAV = [
   { href: "/admin/materiales", label: "Materiales" },
   { href: "/admin/guias", label: "Guías / troqueles" },
   { href: "/admin/inicio", label: "Imágenes del inicio" },
+  { href: "/admin/casos", label: "Casos y testimonios" },
 ];
 const ADMIN_NAV = [{ href: "/admin/ajustes", label: "Ajustes" }];
 

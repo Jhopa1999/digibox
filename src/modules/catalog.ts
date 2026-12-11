@@ -15,14 +15,13 @@ export async function listCategories(onlyActive = true) {
   });
 }
 
-export async function searchProducts(opts: { q?: string; category?: string; material?: string; featured?: boolean; take?: number }) {
+export async function searchProducts(opts: { q?: string; category?: string; categories?: string[]; material?: string; featured?: boolean; take?: number }) {
   const q = opts.q?.trim();
   return db.product.findMany({
     where: {
       active: true,
-      category: { active: true },
+      category: { active: true, ...(opts.category ? { slug: opts.category } : opts.categories ? { slug: { in: opts.categories } } : {}) },
       ...(opts.featured ? { featured: true } : {}),
-      ...(opts.category ? { category: { slug: opts.category } } : {}),
       ...(opts.material ? { materials: { some: { material: { slug: opts.material } } } } : {}),
       ...(q ? { OR: [{ name: ilike(q) }, { code: ilike(q) }, { shortDesc: ilike(q) }, { tags: ilike(q) }] } : {}),
     },

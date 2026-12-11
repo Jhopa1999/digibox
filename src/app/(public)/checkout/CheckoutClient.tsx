@@ -48,8 +48,14 @@ export function CheckoutClient({ data }: { data: CheckoutData }) {
   if (empty) {
     return (
       <div>
-        <p className="text-muted">Tu carrito está vacío.</p>
-        <Link href="/catalogo" className="btn btn-primary mt-4">Ver catálogo</Link>
+        <div className="empty-state">
+          <p className="text-xl font-bold">Tu carrito está vacío.</p>
+          <p className="mt-2 text-muted">Para pagar necesitas al menos una referencia en el carrito.</p>
+          <div className="mt-6 flex flex-wrap justify-center gap-3">
+            <Link href="/catalogo" className="btn btn-primary">Ver catálogo</Link>
+            <Link href="/cotizar" className="btn btn-secondary">Cotizar</Link>
+          </div>
+        </div>
       </div>
     );
   }

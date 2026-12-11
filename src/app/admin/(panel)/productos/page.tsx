@@ -21,7 +21,7 @@ export default async function Productos({ searchParams }: { searchParams: Promis
       <PageHead title="Productos" action={{ href: "/admin/productos/nuevo", label: "Nuevo producto" }} />
       <form className="mb-6 flex gap-2"><input name="q" defaultValue={q} placeholder="Buscar por nombre o referencia" className="field max-w-sm" /><button className="btn btn-dark btn-sm">Buscar</button></form>
       <div className="divide-y divide-line card">
-        {products.length === 0 && <p className="p-6 text-sm text-muted">No hay productos.</p>}
+        {products.length === 0 && <div className="p-6 text-sm text-muted">{q ? <p>Ningún producto coincide con «{q}».</p> : <p>Aún no hay productos. <Link href="/admin/productos/nuevo" className="font-semibold text-jade underline">Crea el primero</Link>; antes conviene tener categorías y materiales.</p>}</div>}
         {products.map((p) => (
           <div key={p.id} className="flex flex-wrap items-center gap-4 p-4">
             <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-mint"><Photo asset={p.images[0]?.asset} sizes="64px" className="h-full w-full" /></div>

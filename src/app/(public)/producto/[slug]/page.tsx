@@ -44,7 +44,7 @@ export default async function ProductPage({ params }: Params) {
   };
 
   return (
-    <div className="mx-auto max-w-7xl px-5 py-10 pb-28 lg:px-8 lg:pb-10">
+    <div className="mx-auto max-w-7xl px-5 py-10 lg:px-8">
       <nav className="text-sm text-muted" aria-label="Ruta">
         <Link href="/catalogo" className="hover:text-graphite">Catálogo</Link> / <Link href={`/catalogo?categoria=${p.category.slug}`} className="hover:text-graphite">{p.category.name}</Link> / <span className="text-graphite">{p.name}</span>
       </nav>
@@ -145,7 +145,7 @@ export default async function ProductPage({ params }: Params) {
           <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {p.materials.filter((m) => m.material.available).map(({ material: m, restriction, minQtyOverride }) => (
               <Link key={m.id} href="/materiales" className="group card p-3 transition hover:border-graphite">
-                <div className="aspect-[4/3] overflow-hidden rounded-[var(--db-radius-md)] bg-mint"><Photo asset={m.images[0]?.asset} alt="" sizes="25vw" className="h-full w-full transition duration-500 group-hover:scale-105" /></div>
+                {m.images[0]?.asset && <div className="aspect-[4/3] overflow-hidden rounded-[var(--db-radius-md)] bg-mint"><Photo asset={m.images[0].asset} alt="" sizes="25vw" className="h-full w-full transition duration-500 group-hover:scale-105" /></div>}
                 <h3 className="mt-3 font-sans text-base">{m.name}</h3>
                 <p className="text-xs text-muted">{m.kind}{list(m.gauges).length ? ` · ${list(m.gauges).join(", ")}` : ""}</p>
                 {minQtyOverride && <p className="error-text">Mínimo con este material: {num(minQtyOverride)} {p.unit}</p>}
@@ -159,13 +159,10 @@ export default async function ProductPage({ params }: Params) {
       {related.length > 0 && (
         <section className="mt-20">
           <h2 className="text-3xl">Productos relacionados</h2>
-          <div className="mt-6 grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">{related.map((r) => <ProductCard key={r.id} p={r} price={cardPrice(prices, r.id)} />)}</div>
+          <div className="mt-6 grid grid-cols-2 gap-x-3 gap-y-8 sm:gap-x-6 sm:gap-y-10 lg:grid-cols-4">{related.map((r) => <ProductCard key={r.id} p={r} price={cardPrice(prices, r.id)} />)}</div>
         </section>
       )}
 
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white/95 p-3 backdrop-blur lg:hidden">
-        <Link href={`/cotizar?producto=${p.slug}`} className="btn btn-primary w-full">Solicitar cotización</Link>
-      </div>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld) }} />
     </div>
   );

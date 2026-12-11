@@ -6,15 +6,15 @@ export function Footer() {
   const wa = waLink();
   const hasContact = SITE.email || SITE.phone || wa || SITE.address || SITE.hours;
   return (
-    <footer className="mt-24 bg-dark-surface text-dark-text">
-      <div className="mx-auto grid max-w-7xl gap-10 px-4 py-16 lg:grid-cols-4 lg:px-8">
+    <footer className="mt-16 bg-dark-surface sm:mt-24 text-dark-text">
+      <div className="mx-auto grid max-w-7xl gap-8 px-4 py-10 sm:gap-10 sm:py-16 lg:grid-cols-4 lg:px-8">
         <div className="lg:col-span-2">
           <Logo light />
           <p className="mt-5 max-w-sm text-sm leading-relaxed text-dark-muted">
             Fabricamos cajas, sobres, bolsas y empaques troquelados por volumen. Producción industrial y materiales seleccionados.
           </p>
         </div>
-        <div>
+        <div className="hidden sm:block">
           <h2 className="text-xs font-bold uppercase tracking-[.12em] text-dark-muted">Explorar</h2>
           <ul className="mt-4 space-y-1 text-sm">
             {[["/catalogo", "Catálogo"], ["/materiales", "Materiales"], ["/como-trabajamos", "Cómo trabajamos"], ["/cotizar", "Solicitar cotización"]].map(([h, l]) => (

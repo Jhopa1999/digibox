@@ -11,7 +11,7 @@ export function DieForm({ die, products }: { die?: D; products: { id: string; na
   return (
     <AdminForm action={saveDie.bind(null, die?.id ?? null)} className="space-y-6">
       <Card title="Datos de la guía">
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Código de identificación" name="code" defaultValue={die?.code} required placeholder="GU-0100" />
           <Field label="Nombre o descripción" name="name" defaultValue={die?.name} required />
           <Field label="Medidas" name="dimensions" defaultValue={die?.dimensions} />
@@ -27,7 +27,7 @@ export function DieForm({ die, products }: { die?: D; products: { id: string; na
         <div className="grid gap-2 sm:grid-cols-2">{products.map((p) => <Check key={p.id} name={`prod_${p.id}`} label={`${p.name} (${p.code})`} defaultChecked={die?.products.some((x) => x.productId === p.id)} />)}</div>
       </Card>
       <Card title={die ? "Subir más archivos de referencia" : "Fotografías o archivos de referencia"}>
-        <input type="file" name="files" accept="image/*" multiple className="text-sm file:mr-3 file:rounded-md file:border-0 file:bg-graphite file:px-4 file:py-1.5 file:text-white" />
+        <input type="file" name="files" accept="image/*" multiple className="w-full max-w-full text-sm file:mr-3 file:rounded-md file:border-0 file:bg-graphite file:px-4 file:py-1.5 file:text-white" />
       </Card>
       <div className="sticky bottom-0 -mx-5 border-t border-line bg-paper/95 px-5 py-4 backdrop-blur lg:-mx-10 lg:px-10"><button className="btn btn-primary">Guardar guía</button></div>
     </AdminForm>

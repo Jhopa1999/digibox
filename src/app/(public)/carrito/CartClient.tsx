@@ -45,8 +45,14 @@ export function CartClient({ cart }: { cart: CartView }) {
     return (
       <div>
         {msg && <p role={msg.kind === "ok" ? "status" : "alert"} className={`alert mb-6 text-sm ${msg.kind === "ok" ? "alert-success" : "alert-error"}`}>{msg.text}</p>}
-        <p className="text-muted">Tu carrito está vacío.</p>
-        <Link href="/catalogo" className="btn btn-primary mt-4">Ver catálogo</Link>
+        <div className="empty-state">
+          <p className="text-xl font-bold">Tu carrito está vacío.</p>
+          <p className="mt-2 text-muted">Agrega referencias desde el catálogo o pide una cotización si necesitas algo a medida.</p>
+          <div className="mt-6 flex flex-wrap justify-center gap-3">
+            <Link href="/catalogo" className="btn btn-primary">Ver catálogo</Link>
+            <Link href="/cotizar" className="btn btn-secondary">Cotizar</Link>
+          </div>
+        </div>
       </div>
     );
   }

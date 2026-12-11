@@ -72,7 +72,7 @@ async function scan(page, u) {
 
 for (const w of [1440, 375]) {
   const pg = await browser.newPage({ viewport: { width: w, height: 900 } });
-  for (const u of ["/cuenta/registro", "/cuenta/ingresar"]) await scan(pg, u);
+  for (const u of ["/", "/catalogo", "/materiales", "/como-trabajamos", "/contacto", "/cotizar", "/cuenta/registro", "/cuenta/ingresar"]) await scan(pg, u);
   await pg.goto(B + "/cuenta/ingresar");
   await pg.getByLabel("Correo electrónico *").fill("compras@aprobado.example");
   await pg.getByLabel("Contraseña *").fill("Cliente2026!!");
@@ -102,6 +102,9 @@ for (const w of [1440, 375]) {
   await ad.getByRole("button", { name: /Entrar|Ingresar/ }).click();
   await ad.waitForURL(B + "/admin");
   for (const u of ["/admin", "/admin/clientes", "/admin/ajustes", "/admin/pedidos"]) await scan(ad, u);
+  const prodAx = await db.product.findFirst({ where: { materials: { some: {} } } });
+  const matAx = await db.material.findFirst();
+  for (const u of ["/admin/productos", `/admin/productos/${prodAx.id}`, "/admin/productos/nuevo", `/admin/materiales/${matAx.id}`]) await scan(ad, u);
   await ad.goto(B + "/admin/clientes");
   await ad.getByRole("link", { name: /Cajas Pendientes/ }).click();
   await ad.waitForURL(/\/admin\/clientes\/.+/);

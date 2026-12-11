@@ -72,7 +72,7 @@ El componente `src/components/site/Logo.tsx` muestra solo los SVG oficiales:
 
 ## Datos de contacto y variables de entorno
 
-Los datos de contacto de prueba (correo, teléfono, dirección y WhatsApp simulados) se eliminaron del código. Ahora son opcionales y se leen del entorno. Si una variable está vacía, esa línea no se muestra; sin `WHATSAPP_NUMBER` se ocultan todos los botones de WhatsApp. La página de contacto siempre ofrece el formulario de cotización.
+`src/lib/site.ts` trae valores por defecto: el celular y WhatsApp 310 813 4881 son el único dato real; correo, dirección y horario son ejemplos inventados por orden del usuario y el dueño debe reemplazarlos con las variables de entorno. Cada variable es opcional y reemplaza al valor por defecto. Si una variable está vacía, esa línea no se muestra; sin `WHATSAPP_NUMBER` se ocultan todos los botones de WhatsApp. La página de contacto siempre ofrece el formulario de cotización.
 
 | Variable | Efecto |
 |---|---|
