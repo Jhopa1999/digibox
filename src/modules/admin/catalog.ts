@@ -8,6 +8,7 @@ import { parseUses } from "@/lib/uses";
 import { slugify } from "@/lib/format";
 import { list, parseSpecLines, parseTierLines, splitCsv } from "@/lib/json";
 import { validateTierLines } from "@/lib/pricing";
+import { validateBox3d } from "@/lib/box3d";
 import { isImageFile, saveImage } from "@/lib/media";
 import { gcAsset, saveUploads } from "./images";
 
@@ -41,7 +42,10 @@ export async function saveProduct(id: string | null, fd: FormData): Promise<Resu
   if (!name || !code || !categoryId) return { error: "Nombre, referencia y categoría son obligatorios." };
   const materialIds = [...fd.keys()].filter((k) => k.startsWith("mat_")).map((k) => k.slice(4));
   const dieIds = [...fd.keys()].filter((k) => k.startsWith("die_")).map((k) => k.slice(4));
+  const box = validateBox3d({ type: s(fd, "box3dType"), length: s(fd, "boxLength"), width: s(fd, "boxWidth"), height: s(fd, "boxHeight") });
+  if ("error" in box) return { error: box.error };
   const data = {
+    ...box.data,
     code, name, categoryId,
     slug: await uniqueSlug("product", s(fd, "slug") || name, id ?? undefined),
     shortDesc: s(fd, "shortDesc"), longDesc: s(fd, "longDesc"), dimensions: s(fd, "dimensions"),

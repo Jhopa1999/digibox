@@ -93,6 +93,12 @@ model Product {
   tags        String   @default("[]") // JSON string[]
   buildNotes  String   @default("")   // observaciones de fabricación
 
+  // Visor 3D (opcional). Medidas en milímetros. box3dType: "" (sin 3D), tuck, lid-base, mailer, briefcase
+  boxLength   Float?
+  boxWidth    Float?
+  boxHeight   Float?
+  box3dType   String   @default("")
+
   // Cantidades mínimas estructuradas (reutilizables en Fase 2)
   minOrderQty Int      @default(500)
   unit        String   @default("unidades") // unidad de comercialización

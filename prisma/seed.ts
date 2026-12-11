@@ -116,30 +116,31 @@ async function main() {
   }
 
   // Productos
+  type Box3dT = "tuck" | "lid-base" | "mailer" | "briefcase";
   type PD = {
     code: string; slug: string; name: string; cat: string; shape: Sh; colors: string[]; short: string; long: string; dims: string;
     specs: { label: string; value: string }[]; productColors: string[]; gauges: string[]; tags: string[]; min: number; unit: string; pack?: number;
-    tiers?: { from: number; label: string }[]; notes: string; mats: string[]; dies: string[]; featured?: boolean; matMin?: Record<string, number>;
+    box?: [Box3dT, number, number, number]; tiers?: { from: number; label: string }[]; notes: string; mats: string[]; dies: string[]; featured?: boolean; matMin?: Record<string, number>;
   };
   const P: PD[] = [
     { code: "CJ-001", slug: "caja-plegadiza-fondo-automatico", name: "Caja plegadiza fondo automático", cat: "cajas", shape: "box", colors: ["#c19a6b", "#f1ece1", "#2f4a3d"], featured: true,
       short: "Caja plegadiza de armado rápido con fondo automático, ideal para productos livianos de retail.",
       long: "Caja troquelada en una sola pieza con fondo automático que se arma en segundos y soporta carga media.\nPuede imprimirse a todo color y recibir acabados como laminado mate, UV sectorizado o estampado.",
-      dims: "20 x 15 x 8 cm", specs: [{ label: "Tipo de cierre", value: "Lengüeta de seguridad" }, { label: "Impresión", value: "Offset 4 colores + Pantone" }, { label: "Acabados", value: "Laminado, UV, hot stamping" }],
+      dims: "20 x 15 x 8 cm", box: ["tuck", 200, 150, 80], specs: [{ label: "Tipo de cierre", value: "Lengüeta de seguridad" }, { label: "Impresión", value: "Offset 4 colores + Pantone" }, { label: "Acabados", value: "Laminado, UV, hot stamping" }],
       productColors: ["Blanco", "Natural", "Personalizado"], gauges: ["300 g", "350 g"], tags: ["Más vendido", "Retail"], min: 1000, unit: "unidades", pack: 100,
       tiers: [{ from: 1000, label: "Pedido mínimo" }, { from: 5000, label: "Precio por volumen" }, { from: 10000, label: "Condiciones especiales" }],
       notes: "Tiempo de producción estimado: 10 a 15 días hábiles, según acabados.", mats: ["cartulina-sbs", "kraft"], dies: ["GU-0012"] },
     { code: "CJ-002", slug: "caja-de-envio-ecommerce", name: "Caja de envío e-commerce", cat: "cajas", shape: "box", colors: ["#a9814f", "#e8e0d0"], featured: true,
       short: "Caja de cartón microcorrugado autoarmable para envíos, resistente y liviana.",
       long: "Caja de envío en microcorrugado con cierre de solapas y tira de rasgado opcional. Protege el producto durante el transporte y permite impresión en el exterior.",
-      dims: "30 x 22 x 10 cm", specs: [{ label: "Tipo", value: "Autoarmable, cierre con solapas" }, { label: "Flauta", value: "E / F" }, { label: "Impresión", value: "Flexografía 1 a 2 tintas" }],
+      dims: "30 x 22 x 10 cm", box: ["mailer", 300, 220, 100], specs: [{ label: "Tipo", value: "Autoarmable, cierre con solapas" }, { label: "Flauta", value: "E / F" }, { label: "Impresión", value: "Flexografía 1 a 2 tintas" }],
       productColors: ["Kraft", "Blanco"], gauges: ["1.5 mm", "2 mm", "3 mm"], tags: ["E-commerce", "Resistente"], min: 500, unit: "unidades", pack: 50,
       tiers: [{ from: 500, label: "Pedido mínimo" }, { from: 2000, label: "Precio por volumen" }],
       notes: "Se puede añadir cinta de rasgado o sello de seguridad.", mats: ["carton-corrugado"], dies: ["GU-0027"], matMin: {} },
     { code: "CJ-003", slug: "caja-de-regalo-con-tapa", name: "Caja de regalo con tapa", cat: "cajas", shape: "box", colors: ["#2f4a3d", "#e2461f"], featured: true,
       short: "Caja rígida con tapa independiente para presentaciones premium.",
       long: "Caja con tapa y base para regalo corporativo, cosmética y joyería. Admite forros especiales y acabados de lujo.",
-      dims: "18 x 18 x 6 cm", specs: [{ label: "Cierre", value: "Tapa independiente" }, { label: "Acabados", value: "Laminado soft-touch, relieve" }],
+      dims: "18 x 18 x 6 cm", box: ["lid-base", 180, 180, 60], specs: [{ label: "Cierre", value: "Tapa independiente" }, { label: "Acabados", value: "Laminado soft-touch, relieve" }],
       productColors: ["Blanco", "Natural"], gauges: ["350 g"], tags: ["Premium", "Regalo"], min: 1000, unit: "unidades", pack: 100,
       notes: "Fabricación sujeta a confirmación de medidas en la cotización.", mats: ["cartulina-sbs"], dies: ["GU-0058"] },
     { code: "SB-001", slug: "sobre-carta-con-solapa", name: "Sobre carta con solapa", cat: "sobres", shape: "envelope", colors: ["#d9c7a3", "#f1ece1"], featured: true,
@@ -158,7 +159,7 @@ async function main() {
     { code: "BL-001", slug: "bolsa-con-asa-mediana", name: "Bolsa con asa mediana", cat: "bolsas", shape: "bag", colors: ["#e2461f", "#1b1a17", "#f1ece1"], featured: true,
       short: "Bolsa de papel con asa para retail, resistente y personalizable.",
       long: "Bolsa con fuelle y base reforzada, asa de cuerda o cinta. Ideal para tiendas, boutiques y eventos.",
-      dims: "25 x 30 x 10 cm", specs: [{ label: "Asa", value: "Cuerda o cinta" }, { label: "Refuerzo", value: "Base y boca" }, { label: "Impresión", value: "Offset a todo color" }],
+      dims: "25 x 30 x 10 cm", box: ["briefcase", 250, 300, 100], specs: [{ label: "Asa", value: "Cuerda o cinta" }, { label: "Refuerzo", value: "Base y boca" }, { label: "Impresión", value: "Offset a todo color" }],
       productColors: ["Blanco", "Negro", "Kraft", "Personalizado"], gauges: ["150 g", "200 g"], tags: ["Retail", "Más vendido"], min: 1000, unit: "unidades", pack: 100,
       tiers: [{ from: 1000, label: "Pedido mínimo" }, { from: 5000, label: "Precio por volumen" }],
       notes: "Peso máximo recomendado: 3 kg.", mats: ["papel-couche", "kraft"], dies: ["GU-0041"] },
@@ -182,6 +183,7 @@ async function main() {
     await db.product.create({
       data: {
         code: p.code, slug: p.slug, name: p.name, categoryId: cats[p.cat], shortDesc: p.short, longDesc: p.long, dimensions: p.dims,
+        ...(p.box ? { box3dType: p.box[0], boxLength: p.box[1], boxWidth: p.box[2], boxHeight: p.box[3] } : {}),
         specs: J(p.specs), colors: J(p.productColors), gauges: J(p.gauges), tags: J(p.tags),
         minOrderQty: p.min, unit: p.unit, packSize: p.pack ?? 1, qtyTiers: J(p.tiers ?? []), buildNotes: p.notes, featured: !!p.featured,
         images: { create: imgs.map((a, i) => ({ assetId: a.id, isPrimary: i === 0, sortOrder: i })) },

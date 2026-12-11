@@ -77,6 +77,13 @@ npx prisma migrate diff --from-schema-datamodel <esquema anterior, con provider 
 - Una cotización genera un solo pedido sin índice único: `createOrderFromQuote` marca `QuoteRequest.convertedAt` con una actualización condicional (`where convertedAt is null`) dentro de la transacción que crea el pedido. El envío que llega segundo recibe `count = 0` y devuelve el pedido existente.
 - Si algún día hace falta un cambio que Prisma marque y se sepa seguro, aplícalo antes con SQL manual en la base de producción y no agregues `--accept-data-loss` de forma general.
 
+## Visor 3D: datos del producto
+- `Product.boxLength`, `boxWidth`, `boxHeight` (`Float?`) guardan las medidas **en milímetros**. Se eligió mm por ser la unidad de la industria de empaques y evitar decimales de cm; el texto libre `dimensions` sigue en cm y no se modifica.
+- `Product.box3dType` (`String @default("")`): `""` sin visor, `tuck` plegadiza, `lid-base` tapa y base, `mailer` envío, `briefcase` maletín con asa.
+- Límites: 10 a 1500 mm, validados en `src/lib/box3d.ts`. Con un tipo elegido las tres medidas son obligatorias.
+- El panel puede sugerir medidas leídas de `dimensions` (botón «Sugerir desde Medidas»); nunca las guarda sin que la persona las aplique y guarde.
+- Los campos no incluyen precios ni datos de guías. Cambio de esquema solo aditivo (4 `ADD COLUMN`).
+
 ## Despliegue sugerido
 - Servidor Node (VPS, Railway, Render) con PostgreSQL gestionado y almacenamiento S3/R2.
 - En Vercel u otro servicio sin disco persistente es obligatorio usar S3/R2 para `storage/`.
