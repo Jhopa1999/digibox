@@ -6,8 +6,24 @@ const require = createRequire(import.meta.url);
 const { chromium } = require("playwright");
 const B = process.env.BASE ?? "http://localhost:3000";
 const axeSrc = fs.readFileSync(process.env.AXE_PATH ?? "/projects/sandbox/.qa/node_modules/axe-core/axe.min.js", "utf8");
+const { PrismaClient } = require("@prisma/client");
+const db = new PrismaClient();
 const browser = await chromium.launch();
 let bad = 0;
+
+// Datos para las pantallas de pago: envio > 0 y un pedido demo con su pago (se borran al terminar).
+const shipBefore = await db.setting.findUnique({ where: { key: "shippingFlatCop" } });
+await db.setting.upsert({ where: { key: "shippingFlatCop" }, create: { key: "shippingFlatCop", value: "15000" }, update: { value: "15000" } });
+const cust = await db.customer.findUnique({ where: { email: "compras@aprobado.example" } });
+const demo = await db.order.create({
+  data: {
+    number: "PED-0000-0001", customerId: cust.id, subtotal: 100000, shipping: 15000, total: 115000, contentHash: "axe-demo",
+    billingName: "Empaques Aprobados S.A.S.", billingNit: "900123456", billingDv: "8", billingEmail: "facturas@aprobado.example", billingAddress: "Calle 10 # 20-30", billingCity: "Medellín", billingDept: "Antioquia",
+    contactName: "Laura Gómez", contactPhone: "3001112233", shipLabel: "Bodega", shipContactName: "Recibe", shipPhone: "3000000000", shipDepartment: "Antioquia", shipCity: "Medellín", shipLine1: "Calle 1 # 2-3", shipLine2: "", shipNotes: "",
+    items: { create: [{ productName: "Caja demo", productCode: "DEMO", materialName: "Cartulina", gauge: "350 g", quantity: 1000, unitPrice: 100, lineTotal: 100000 }] },
+    payments: { create: { reference: "PED-0000-0001-axe", amountInCents: 11500000, currency: "COP", status: "DECLINED" } },
+  },
+});
 
 async function scan(page, u) {
   await page.goto(B + u, { waitUntil: "networkidle" });
@@ -34,21 +50,31 @@ for (const w of [1440, 375]) {
   await pg.getByRole("button", { name: "Agregar al carrito" }).click();
   await pg.getByText("Agregado a tu carrito.").waitFor();
   await scan(pg, "/carrito");
+  await scan(pg, "/checkout");
+  await scan(pg, "/cuenta/pedidos");
+  await scan(pg, "/cuenta/pedidos/PED-0000-0001");
+  await scan(pg, "/pago/resultado?ref=PED-0000-0001-axe");
+  await pg.goto(B + "/carrito");
   await pg.getByRole("button", { name: /^Quitar/ }).first().click();
   await pg.getByText("Tu carrito está vacío.").waitFor();
   await scan(pg, "/carrito");
+  await scan(pg, "/checkout");
   const ad = await browser.newPage({ viewport: { width: w, height: 900 } });
   await ad.goto(B + "/admin/login");
   await ad.getByLabel(/Correo/).fill("admin@digibox.co");
   await ad.getByLabel(/Contraseña/).fill("Digibox2026!");
   await ad.getByRole("button", { name: /Entrar|Ingresar/ }).click();
   await ad.waitForURL(B + "/admin");
-  for (const u of ["/admin", "/admin/clientes", "/admin/ajustes"]) await scan(ad, u);
+  for (const u of ["/admin", "/admin/clientes", "/admin/ajustes", "/admin/pedidos"]) await scan(ad, u);
   await ad.goto(B + "/admin/clientes");
   await ad.getByRole("link", { name: /Cajas Pendientes/ }).click();
   await ad.waitForURL(/\/admin\/clientes\/.+/);
   await scan(ad, new URL(ad.url()).pathname);
+  await scan(ad, `/admin/pedidos/${demo.id}`);
 }
+await db.order.delete({ where: { id: demo.id } });
+if (shipBefore) await db.setting.update({ where: { key: "shippingFlatCop" }, data: { value: shipBefore.value } });
+await db.$disconnect();
 await browser.close();
 console.log(bad ? "FAIL" : "AXE OK");
 process.exit(bad ? 1 : 0);
