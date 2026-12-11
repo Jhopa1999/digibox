@@ -5,6 +5,8 @@ import { Gallery } from "@/components/site/Gallery";
 import { Photo } from "@/components/Photo";
 import { ProductCard } from "@/components/site/ProductCard";
 import { cardPrice, getPricesForViewer, getViewerPriceState } from "@/modules/pricing";
+import { Box3DButton } from "@/components/box3d/Box3DButton";
+import { isBox3dType } from "@/lib/box3d";
 import { ProductBuy } from "@/components/site/ProductBuy";
 import { PriceTable } from "@/components/site/PriceTable";
 import { getProductBySlug, searchProducts } from "@/modules/catalog";
@@ -37,6 +39,16 @@ export default async function ProductPage({ params }: Params) {
   const wa = waLink(`Hola DIGIBOX, quiero cotizar ${p.name} (ref. ${p.code}).`);
   const colors = list(p.colors), gauges = list(p.gauges), tags = list(p.tags), t = tiers(p.qtyTiers);
 
+  const box3d = p.box3dType && isBox3dType(p.box3dType) && p.boxLength && p.boxWidth && p.boxHeight
+    ? {
+        type: p.box3dType as "tuck" | "lid-base" | "mailer" | "briefcase", length: p.boxLength, width: p.boxWidth, height: p.boxHeight, productName: p.name,
+        materials: p.materials.filter((m) => m.material.available).map((m) => {
+          const a = m.material.images[0]?.asset;
+          return { id: m.material.id, name: m.material.name, kind: m.material.kind, imageUrl: a ? `/uploads/${a.key}-960.webp` : null };
+        }),
+      }
+    : null;
+
   const ld = {
     "@context": "https://schema.org", "@type": "Product", name: p.name, sku: p.code, description: p.shortDesc,
     category: p.category.name, brand: { "@type": "Brand", name: SITE.name },
@@ -50,7 +62,10 @@ export default async function ProductPage({ params }: Params) {
       </nav>
 
       <div className="mt-8 grid gap-10 lg:grid-cols-2 lg:gap-16">
-        <Gallery images={p.images.map((i) => i.asset)} name={p.name} />
+        <div>
+          <Gallery images={p.images.map((i) => i.asset)} name={p.name} />
+          {box3d && <div className="mt-4"><Box3DButton data={box3d} /></div>}
+        </div>
 
         <div className="lg:sticky lg:top-24 lg:self-start">
           <p className="text-xs font-medium uppercase tracking-wider text-muted">Ref. {p.code} · {p.category.name}</p>
