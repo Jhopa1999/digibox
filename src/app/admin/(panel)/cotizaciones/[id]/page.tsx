@@ -14,7 +14,7 @@ export default async function Detalle({ params }: { params: Promise<{ id: string
   const [q, dies, approved] = await Promise.all([
     db.quoteRequest.findUnique({
       where: { id },
-      include: { order: { select: { id: true, number: true } }, customer: { include: { addresses: { orderBy: [{ isDefault: "desc" }, { createdAt: "asc" }] } } }, items: { include: { material: true, die: true, product: true } }, attachments: true, notes: { include: { user: true }, orderBy: { createdAt: "desc" } }, history: { orderBy: { createdAt: "asc" } } },
+      include: { orders: { select: { id: true, number: true }, orderBy: { createdAt: "asc" }, take: 1 }, customer: { include: { addresses: { orderBy: [{ isDefault: "desc" }, { createdAt: "asc" }] } } }, items: { include: { material: true, die: true, product: true } }, attachments: true, notes: { include: { user: true }, orderBy: { createdAt: "desc" } }, history: { orderBy: { createdAt: "asc" } } },
     }),
     db.die.findMany({ orderBy: { code: "asc" } }),
     db.customer.findMany({ where: { status: "APROBADO" }, orderBy: { companyName: "asc" }, select: { id: true, companyName: true, email: true } }),
@@ -59,8 +59,8 @@ export default async function Detalle({ params }: { params: Promise<{ id: string
 
           {q.status === "APROBADA" && (
             <Card title="Convertir en pedido">
-              {q.order ? (
-                <p className="text-sm">Esta cotización ya generó el pedido <Link className="font-semibold underline hover:text-jade-dark" href={`/admin/pedidos/${q.order.id}`}>{q.order.number}</Link>.</p>
+              {q.orders[0] ? (
+                <p className="text-sm">Esta cotización ya generó el pedido <Link className="font-semibold underline hover:text-jade-dark" href={`/admin/pedidos/${q.orders[0].id}`}>{q.orders[0].number}</Link>.</p>
               ) : !q.customer ? (
                 <LinkCustomerForm quoteId={q.id} customers={approved.map((c) => ({ id: c.id, name: `${c.companyName} (${c.email})` }))} />
               ) : q.customer.status !== "APROBADO" ? (

@@ -61,6 +61,18 @@ Decisiones clave:
 - JSON-LD `Organization` y `Product`, `sitemap.xml` dinámico y `robots.txt`.
 - HTML semántico, `lang="es-CO"`, fuentes con `display: swap`, imágenes con carga diferida y prioridad en las de arriba.
 
+## Cambios de esquema y advertencias de Prisma
+`scripts/start.mjs` ejecuta `prisma db push` sin `--accept-data-loss`. Si un cambio de esquema hace que Prisma advierta posible pérdida de datos, el arranque falla y el sitio cae. Las pruebas locales con SQLite no muestran estas advertencias, así que hay que revisar el SQL de PostgreSQL antes de unir a `main`:
+
+```
+npx prisma migrate diff --from-schema-datamodel <esquema anterior, con provider postgresql> --to-schema-datamodel <esquema nuevo, con provider postgresql> --script
+```
+
+- Prisma advierte con cualquier `CREATE UNIQUE INDEX` sobre una tabla existente, aunque la columna sea nueva y quede en NULL. Evita `@unique` nuevo en tablas con datos.
+- Evita también columnas `NOT NULL` sin `@default`, quitar columnas o tablas y reducir tipos. Las columnas nuevas deben ser opcionales o tener `@default`; los índices normales (`@@index`) no advierten.
+- Una cotización genera un solo pedido sin índice único: `createOrderFromQuote` marca `QuoteRequest.convertedAt` con una actualización condicional (`where convertedAt is null`) dentro de la transacción que crea el pedido. El envío que llega segundo recibe `count = 0` y devuelve el pedido existente.
+- Si algún día hace falta un cambio que Prisma marque y se sepa seguro, aplícalo antes con SQL manual en la base de producción y no agregues `--accept-data-loss` de forma general.
+
 ## Despliegue sugerido
 - Servidor Node (VPS, Railway, Render) con PostgreSQL gestionado y almacenamiento S3/R2.
 - En Vercel u otro servicio sin disco persistente es obligatorio usar S3/R2 para `storage/`.
