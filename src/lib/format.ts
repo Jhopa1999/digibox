@@ -14,7 +14,7 @@ export function slugify(s: string) {
 }
 
 export const QUOTE_STATUSES = [
-  { value: "NUEVA", label: "Nueva", tone: "bg-jade/10 text-jade" },
+  { value: "NUEVA", label: "Nueva", tone: "bg-mint text-jade-dark" },
   { value: "EN_REVISION", label: "En revisión", tone: "bg-warning-bg text-warning" },
   { value: "COTIZADA", label: "Cotizada", tone: "bg-mint text-jade-dark" },
   { value: "EN_NEGOCIACION", label: "En negociación", tone: "bg-ai-bg text-ai" },
