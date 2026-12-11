@@ -31,3 +31,11 @@ export const DIE_STATUSES = [
 export const dieLabel = (v: string) => DIE_STATUSES.find((s) => s.value === v)?.label ?? v;
 
 export const MATERIAL_KINDS = ["Cartulina", "Papel especial", "Cartón", "Plástico", "Otro"];
+
+export const CUSTOMER_STATUSES = [
+  { value: "PENDIENTE", label: "Pendiente", tone: "bg-warning-bg text-warning" },
+  { value: "APROBADO", label: "Aprobado", tone: "bg-success-bg text-success" },
+  { value: "RECHAZADO", label: "Rechazado", tone: "bg-danger-bg text-danger" },
+  { value: "SUSPENDIDO", label: "Suspendido", tone: "bg-paper text-muted ring-1 ring-line" },
+] as const;
+export const customerStatusMeta = (v: string) => CUSTOMER_STATUSES.find((s) => s.value === v) ?? CUSTOMER_STATUSES[0];
