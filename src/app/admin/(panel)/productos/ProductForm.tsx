@@ -14,7 +14,7 @@ export function ProductForm({ product, cats, mats, dies }: { product?: P; cats: 
   return (
     <AdminForm action={saveProduct.bind(null, product?.id ?? null)} className="space-y-6">
       <Card title="Información básica">
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Nombre" name="name" defaultValue={product?.name} required />
           <Field label="Referencia / código interno" name="code" defaultValue={product?.code} required placeholder="CJ-010" />
           <div>
@@ -31,7 +31,7 @@ export function ProductForm({ product, cats, mats, dies }: { product?: P; cats: 
       </Card>
 
       <Card title="Especificaciones técnicas">
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Medidas" name="dimensions" defaultValue={product?.dimensions} placeholder="20 x 15 x 8 cm" />
           <TagField label="Etiquetas / características destacadas" name="tags" defaultValue={list(product?.tags)} />
           <TagField label="Colores disponibles" name="colors" defaultValue={list(product?.colors)} />

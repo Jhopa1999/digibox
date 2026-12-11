@@ -116,7 +116,7 @@ export default async function Catalogo({ searchParams }: { searchParams: Promise
         </div>
       ) : (
         <div className="mt-6 grid grid-cols-2 gap-x-3 gap-y-8 sm:gap-x-6 sm:gap-y-12 lg:grid-cols-4">
-          {products.map((p, i) => <ProductCard key={p.id} p={p} priority={i < 4} price={cardPrice(prices, p.id)} />)}
+          {products.map((p, i) => <ProductCard key={p.id} as="h2" p={p} priority={i < 4} price={cardPrice(prices, p.id)} />)}
         </div>
       )}
     </div>

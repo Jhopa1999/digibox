@@ -47,7 +47,7 @@ export function QuoteForm({ products, initialSlug, prefill }: { products: P[]; i
             const qty = parseInt(it.quantity || "0", 10);
             return (
               <div key={i} className="card p-5">
-                <div className="grid gap-4 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div className="sm:col-span-2">
                     <label className="label" htmlFor={`q-prod-${i}`}>Producto *</label>
                     <select id={`q-prod-${i}`} className="field" value={it.productId} onChange={(e) => pick(i, e.target.value)} required>

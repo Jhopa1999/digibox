@@ -48,6 +48,9 @@ Con el servidor en marcha y la base con datos de demostración:
 ```bash
 NODE_PATH=<ruta con playwright>/node_modules node scripts/tests/panel.mjs      # imágenes del inicio y cambio de contraseña
 NODE_PATH=<ruta con playwright>/node_modules node scripts/tests/clientes.mjs   # registro, aprobación y cuenta
+NODE_PATH=<ruta con playwright>/node_modules node --env-file=.env scripts/tests/ux-flash-uso.mjs   # avisos flash y compra por uso
+NODE_PATH=<ruta con playwright>/node_modules node --env-file=.env scripts/tests/ux-global.mjs        # sin desborde 320-1440, encabezados, casos e inicio vacío
+NODE_PATH=<ruta con playwright>/node_modules node --env-file=.env scripts/tests/panel-editores.mjs   # editores estructurados y subida múltiple
 node scripts/tests/no-guias.mjs                                                # el sitio público no revela guías
 NODE_PATH=<ruta con playwright>/node_modules node scripts/tests/precios.mjs    # precios solo para aprobados, caché y edición en el panel
 npx tsx scripts/tests/precios-calculo.ts                                       # lógica pura de precios (sin servidor)

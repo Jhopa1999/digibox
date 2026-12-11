@@ -20,7 +20,7 @@ export default async function Casos() {
       <Card title="Agregar caso o testimonio">
         <form action={saveTestimonial} className="space-y-4">
           <Field label="Texto" name="quote" rows={3} required hint="Máximo 600 caracteres." />
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label="Nombre (opcional)" name="author" />
             <Field label="Empresa (opcional)" name="company" />
           </div>
@@ -40,7 +40,7 @@ export default async function Casos() {
                 <form action={saveTestimonial} className="space-y-4">
                   <input type="hidden" name="id" value={t.id} />
                   <Field label="Texto" name="quote" id={`quote-${t.id}`} rows={3} required defaultValue={t.quote} />
-                  <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <Field label="Nombre" name="author" id={`author-${t.id}`} defaultValue={t.author} />
                     <Field label="Empresa" name="company" id={`company-${t.id}`} defaultValue={t.company} />
                   </div>

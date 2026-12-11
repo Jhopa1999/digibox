@@ -72,7 +72,7 @@ async function scan(page, u) {
 
 for (const w of [1440, 375]) {
   const pg = await browser.newPage({ viewport: { width: w, height: 900 } });
-  for (const u of ["/cuenta/registro", "/cuenta/ingresar"]) await scan(pg, u);
+  for (const u of ["/", "/catalogo", "/materiales", "/como-trabajamos", "/contacto", "/cotizar", "/cuenta/registro", "/cuenta/ingresar"]) await scan(pg, u);
   await pg.goto(B + "/cuenta/ingresar");
   await pg.getByLabel("Correo electrónico *").fill("compras@aprobado.example");
   await pg.getByLabel("Contraseña *").fill("Cliente2026!!");

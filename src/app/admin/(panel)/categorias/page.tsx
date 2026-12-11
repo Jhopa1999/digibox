@@ -22,13 +22,13 @@ export default async function Categorias() {
               <Badge on={c.active} /><span className="text-sm text-muted group-open:hidden">Editar</span>
             </summary>
             <div className="border-t border-line p-5">
-              <form action={saveCategory.bind(null, c.id)} className="grid gap-4 sm:grid-cols-2">
+              <form action={saveCategory.bind(null, c.id)} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <Field label="Nombre" name="name" defaultValue={c.name} required />
                 <Field label="URL amigable" name="slug" defaultValue={c.slug} />
                 <Field label="Descripción" name="description" defaultValue={c.description} rows={2} className="sm:col-span-2" />
                 <Field label="Orden" name="sortOrder" type="number" defaultValue={c.sortOrder} />
                 <Field label="Compra por uso (opcional)" name="useCase" defaultValue={c.useCase} placeholder="Repostería, Domicilios" hint="Separa los usos con coma. Si ninguna categoría tiene usos, la sección «Compra por uso» no se muestra." />
-                <div><label className="label">Imagen (reemplaza la actual)</label><input type="file" name="file" accept="image/*" className="text-sm" /></div>
+                <div><label className="label">Imagen (reemplaza la actual)</label><input type="file" name="file" accept="image/*" className="w-full max-w-full text-sm file:mr-3 file:rounded-md file:border-0 file:bg-graphite file:px-4 file:py-1.5 file:text-white" /></div>
                 <Field label="Título SEO" name="seoTitle" defaultValue={c.seoTitle} /><Field label="Descripción SEO" name="seoDesc" defaultValue={c.seoDesc} />
                 <div className="sm:col-span-2"><Check name="active" label="Activa" defaultChecked={c.active} /></div>
                 <div className="flex gap-3 sm:col-span-2"><button className="btn btn-dark btn-sm">Guardar</button></div>
@@ -39,11 +39,11 @@ export default async function Categorias() {
         ))}
       </div>
       <div className="mt-8"><Card title="Nueva categoría">
-        <form action={saveCategory.bind(null, null)} className="grid gap-4 sm:grid-cols-2">
+        <form action={saveCategory.bind(null, null)} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Nombre" name="name" required /><Field label="Orden" name="sortOrder" type="number" defaultValue={cats.length} />
           <Field label="Descripción" name="description" rows={2} className="sm:col-span-2" />
           <Field label="Compra por uso (opcional)" name="useCase" placeholder="Repostería, Domicilios" hint="Separa los usos con coma." className="sm:col-span-2" />
-          <div><label className="label">Imagen</label><input type="file" name="file" accept="image/*" className="text-sm" /></div>
+          <div><label className="label">Imagen</label><input type="file" name="file" accept="image/*" className="w-full max-w-full text-sm file:mr-3 file:rounded-md file:border-0 file:bg-graphite file:px-4 file:py-1.5 file:text-white" /></div>
           <div className="self-end"><Check name="active" label="Activa" defaultChecked /></div>
           <div className="sm:col-span-2"><button className="btn btn-primary btn-sm">Crear categoría</button></div>
         </form>

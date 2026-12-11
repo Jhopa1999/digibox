@@ -13,7 +13,7 @@ export function MaterialForm({ material, products }: { material?: M; products: {
   return (
     <AdminForm action={saveMaterial.bind(null, material?.id ?? null)} className="space-y-6">
       <Card title="Datos del material">
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Nombre" name="name" defaultValue={material?.name} required />
           <Field label="Código interno" name="code" defaultValue={material?.code} required placeholder="MAT-010" />
           <div><label className="label" htmlFor="kind">Tipo</label>

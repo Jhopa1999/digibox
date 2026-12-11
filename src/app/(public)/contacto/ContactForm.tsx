@@ -12,7 +12,7 @@ export function ContactForm() {
   return (
     <form onSubmit={(e) => { e.preventDefault(); const fd = new FormData(e.currentTarget); startTransition(() => action(fd)); }} className="mt-6 space-y-4">
       <input type="text" name="website" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden />
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div><label className="label" htmlFor="c-name">Nombre *</label><input id="c-name" name="name" defaultValue={s.values?.name} className="field" required autoComplete="name" {...bad("name")} />{err("name")}</div>
         <div><label className="label" htmlFor="c-company">Empresa</label><input id="c-company" name="company" defaultValue={s.values?.company} className="field" autoComplete="organization" /></div>
         <div><label className="label" htmlFor="c-phone">Teléfono *</label><input id="c-phone" name="phone" defaultValue={s.values?.phone} type="tel" className="field" required autoComplete="tel" {...bad("phone")} />{err("phone")}</div>

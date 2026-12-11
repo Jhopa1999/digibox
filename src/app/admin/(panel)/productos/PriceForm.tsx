@@ -30,7 +30,7 @@ export function PriceForm({ product, materials, tiers }: Props) {
               <fieldset key={m.id} className="rounded-xl border border-line p-4">
                 <legend className="px-2 font-sans text-base font-semibold">{m.name}</legend>
                 {m.minQtyOverride ? <p className="mb-3 text-sm text-muted">Mínimo propio de este material: {num(m.minQtyOverride)} {product.unit}.</p> : null}
-                <div className="grid gap-4 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   {scopes.map((sc) => {
                     const name = `tiers|${m.id}|${encodeURIComponent(sc.gauge)}`;
                     const rows = tiers.filter((t) => t.materialId === m.id && t.gauge === sc.gauge).sort((a, b) => a.fromQty - b.fromQty).map((t) => ({ qty: t.fromQty, price: t.unitPrice }));

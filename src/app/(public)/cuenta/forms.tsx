@@ -55,7 +55,7 @@ export function RegisterForm() {
   return (
     <form onSubmit={onSubmit} className="mt-8 space-y-5" noValidate>
       <input type="text" name="website" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden />
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Input id="r-company" name="companyName" label="Razón social" s={s} required autoComplete="organization" className="sm:col-span-2" />
         <Input id="r-trade" name="tradeName" label="Nombre comercial" s={s} />
         <Input id="r-nit" name="nit" label="NIT" s={s} required inputMode="numeric" hint="Con o sin dígito de verificación. Ej.: 900123456-8" />
@@ -94,7 +94,7 @@ export function ProfileForm({ c }: { c: Profile }) {
   const { s, pending, onSubmit } = useForm(updateProfile);
   return (
     <form onSubmit={onSubmit} className="mt-8 space-y-5" noValidate>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Input id="p-company" name="companyName" label="Razón social" s={s} required defaultValue={c.companyName} className="sm:col-span-2" />
         <Input id="p-trade" name="tradeName" label="Nombre comercial" s={s} defaultValue={c.tradeName} />
         <Input id="p-contact" name="contactName" label="Nombre de contacto" s={s} required defaultValue={c.contactName} autoComplete="name" />
@@ -111,7 +111,7 @@ export function BillingForm({ c }: { c: Billing }) {
   const { s, pending, onSubmit } = useForm(updateBilling);
   return (
     <form onSubmit={onSubmit} className="mt-8 space-y-5" noValidate>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Input id="b-name" name="billingName" label="Razón social de facturación" s={s} required defaultValue={c.billingName} className="sm:col-span-2" />
         <Input id="b-nit" name="billingNit" label="NIT" s={s} required defaultValue={c.billingNit} inputMode="numeric" hint="Sin dígito de verificación." />
         <Input id="b-dv" name="billingDv" label="Dígito de verificación" s={s} defaultValue={c.billingDv} inputMode="numeric" />
@@ -149,7 +149,7 @@ export function AddressForm({ a, onSaved }: { a?: Addr; onSaved?: () => void }) 
   return (
     <form onSubmit={onSubmit} className="space-y-4" noValidate>
       {a && <input type="hidden" name="id" value={a.id} />}
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Input id={`a-${p}-label`} name="label" label="Nombre de la dirección" s={s} required defaultValue={a?.label} hint="Ej.: Bodega principal" className="sm:col-span-2" />
         <Input id={`a-${p}-contact`} name="contactName" label="Quién recibe" s={s} required defaultValue={a?.contactName} />
         <Input id={`a-${p}-phone`} name="phone" label="Teléfono" s={s} type="tel" required defaultValue={a?.phone} />
