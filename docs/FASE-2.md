@@ -53,7 +53,7 @@ model Payment   { orderId, provider, providerRef, amount, status, rawPayload, cr
 ## Etapas
 1. **Hecha.** Registro, ingreso y cuenta de clientes (`/cuenta`), aprobación en `/admin/clientes`, ajustes de envío en `/admin/ajustes`, guías ocultas al público, imágenes del inicio en `/admin/inicio` y cambio de contraseña del panel.
 2. **Hecha.** Precios por volumen (`PriceTier`) editables en el panel y visibles solo para clientes aprobados. Detalle en la sección siguiente.
-3. Carrito con validación de mínimos y de múltiplos.
+3. **Hecha.** Carrito persistente (`Cart` y `CartItem`) con validación de mínimos y de múltiplos, solo para clientes aprobados. Detalle en la sección «Etapa 3: carrito». El pago en línea no se construyó.
 4. Checkout con Wompi (modo pruebas), webhook firmado en `/api/pagos/wompi` y registro en `Payment`.
 5. Pedidos: estados de fabricación (`CONFIRMADO`, `EN_PRODUCCION`, `LISTO`, `DESPACHADO`, `ENTREGADO`), historial, notificaciones por correo y WhatsApp, y conversión de una cotización aprobada a pedido desde el panel.
 
@@ -86,3 +86,41 @@ El carrito llamará a `pickUnitPrice(tiers, qty, gauge)` con las escalas de `(pr
 
 ### Datos demo
 `npm run db:reset` carga escalas para la mayoría de productos y un caso con calibre específico (caja plegadiza con cartulina SBS, calibre `350 g`). Quedan sin precio a propósito el estuche plástico (OT-002), el sobre para tarjetas con papel couché y la bolsa con asa con kraft. `prisma/bootstrap.ts` no crea precios.
+
+## Etapa 3: carrito
+
+### Modelo
+`Cart` (uno por cliente, `customerId` único) y `CartItem` (`productId`, `materialId`, `gauge`, `quantity`; único por `(cartId, productId, materialId, gauge)`). Se borran en cascada con el cliente. Los cambios son aditivos y compatibles con SQLite y PostgreSQL. `CartItem` no guarda precios: se recalculan siempre en el servidor con `pickUnitPrice`, de modo que un cambio de precios en el panel se refleja de inmediato. La etapa 4 creará `Order` y `OrderItem` a partir del carrito (no está construido).
+
+### Quién puede usarlo
+Solo clientes `APROBADO`. Todas las acciones (`addToCart`, `updateCartQty`, `removeFromCart`, `convertCartToQuote`) y las lecturas (`getCartForViewer`, `getCartCount`) en `src/modules/cart.ts` empiezan por `getApprovedCustomer()`. Visitantes, pendientes, rechazados y suspendidos no reciben precios, ni el botón de agregar, ni el indicador de la cabecera, y `/carrito` solo les muestra un aviso. Un cliente suspendido con artículos pierde el acceso al instante y recupera el carrito si lo reactivan. Ningún precio viaja en HTML ni en RSC para ellos (lo vigila `scripts/tests/carrito.mjs`).
+
+### Reglas de cada línea (`src/lib/order-rules.ts`, común con la cotización)
+- Producto activo y material vinculado al producto y con `Material.available`.
+- Calibre válido (del producto o del material); obligatorio si existen calibres.
+- Cantidad mínima: `minQtyOverride` del material o `minOrderQty` del producto. Múltiplo de `packSize`.
+- Debe existir precio para la combinación y la cantidad. Si no, la acción responde que se cotice.
+- Agregar una combinación que ya está en el carrito suma la cantidad a esa línea.
+- Cualquier precio enviado por el navegador se ignora. Hasta 30 líneas por carrito.
+- Cada lectura reevalúa las líneas. Una línea con aviso (producto desactivado, material no disponible, sin precio, bajo mínimo) no cuenta en los totales y bloquea la solicitud de cotización.
+- `ProductMaterial.restriction` es texto libre y no se valida automáticamente.
+
+### Totales
+Subtotal de las líneas válidas, con IVA del 19 % incluido (no se suma IVA aparte; la pantalla dice «IVA incluido»). Envío desde `Setting.shippingFlatCop` (ajustes del panel): con 0 se muestra «Envío: por definir» y no se suma, nunca como gratis; con un valor mayor que 0 se suma al total. Lógica pura en `src/lib/cart-totals.ts`.
+
+### Pantallas
+- Ficha del producto (aprobados): selector de material, calibre y cantidad con mínimo y múltiplo visibles, precio unitario y total de vista previa, y «Agregar al carrito». Sin precio para la combinación se ofrece «Cotizar».
+- `/carrito`: cambio de cantidad (recalcula la escala), quitar, avisos por línea, resumen, botón de pago deshabilitado con «Pago en línea próximamente» y «Solicitar cotización con este carrito», que crea un `QuoteRequest` vinculado al cliente con las líneas del carrito y lo vacía.
+- Cabecera: «Carrito (n)» solo para aprobados.
+- «Desde» de las tarjetas ignora los materiales no disponibles; si ninguno disponible tiene precio, muestra «Precio a cotizar».
+
+### Decisiones pendientes del dueño
+- **Primera escala:** hoy una cantidad entre el mínimo de fabricación y la primera escala de precios no tiene precio y va a cotización. Falta decidir si la primera escala debe coincidir siempre con el mínimo, o si se cobra la primera escala hasta ella.
+- **Envío:** valor fijo único (`shippingFlatCop`). Falta definir tarifas por ciudad, peso o volumen si se necesitan.
+- **Restricciones de material:** `ProductMaterial.restriction` es texto libre; si se quieren reglas automáticas hay que estructurarlo.
+- **Carrito y cotización:** ¿se permite pagar un carrito con medidas especiales? Hoy esas piezas solo se cotizan.
+- **Vigencia de precios:** el carrito siempre muestra el precio actual; falta decidir si se avisa cuando cambió desde que se agregó (no se guarda el precio original).
+- **Cantidad máxima por línea y por carrito** (hoy 30 líneas, tope técnico de 100 millones de unidades).
+
+### Pruebas
+`scripts/tests/carrito.mjs` (playwright), `scripts/tests/carrito-reglas.ts` (tsx, reglas y totales puros), `no-guias.mjs` incluye `/carrito` y `axe-cuenta.mjs` revisa `/carrito` y la ficha con el selector.

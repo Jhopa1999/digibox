@@ -96,7 +96,7 @@ async function readPriceCard(pg) {
     return {
       text: card.textContent.replace(/\s+/g, " "),
       materials: [...wrap.children].map((d) => ({
-        material: d.querySelector("h3")?.textContent ?? "",
+        material: d.querySelector("h2")?.textContent ?? "",
         cotizar: d.textContent.includes("Precio a cotizar"),
         tables: [...d.querySelectorAll("table")].map((t) => ({
           caption: t.querySelector("caption").textContent,

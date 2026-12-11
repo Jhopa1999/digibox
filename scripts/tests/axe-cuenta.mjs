@@ -29,6 +29,14 @@ for (const w of [1440, 375]) {
   await pg.getByRole("button", { name: "Ingresar" }).click();
   await pg.waitForURL(B + "/cuenta");
   for (const u of ["/cuenta", "/cuenta/perfil", "/cuenta/facturacion", "/cuenta/direcciones", "/cuenta/seguridad"]) await scan(pg, u);
+  // Carrito y ficha con selector de compra (con una línea en el carrito; se quita al terminar)
+  await scan(pg, "/producto/caja-plegadiza-fondo-automatico");
+  await pg.getByRole("button", { name: "Agregar al carrito" }).click();
+  await pg.getByText("Agregado a tu carrito.").waitFor();
+  await scan(pg, "/carrito");
+  await pg.getByRole("button", { name: /^Quitar/ }).first().click();
+  await pg.getByText("Tu carrito está vacío.").waitFor();
+  await scan(pg, "/carrito");
   const ad = await browser.newPage({ viewport: { width: w, height: 900 } });
   await ad.goto(B + "/admin/login");
   await ad.getByLabel(/Correo/).fill("admin@digibox.co");

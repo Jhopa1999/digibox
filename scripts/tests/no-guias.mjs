@@ -25,7 +25,7 @@ const get = async (p) => {
 const sitemap = (await get("/sitemap.xml")).body;
 const slugs = [...sitemap.matchAll(/\/producto\/([a-z0-9-]+)/g)].map((m) => m[1]);
 if (!slugs.length) throw new Error("El sitemap no lista productos");
-const paths = ["/", "/catalogo", "/materiales", "/como-trabajamos", "/cotizar", "/contacto", ...slugs.map((s) => `/producto/${s}`)];
+const paths = ["/", "/catalogo", "/materiales", "/como-trabajamos", "/cotizar", "/contacto", "/carrito", ...slugs.map((s) => `/producto/${s}`)];
 
 let fails = 0;
 for (const p of paths) {
