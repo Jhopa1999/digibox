@@ -5,20 +5,22 @@ import { QUOTE_STATUSES, dateCO, statusMeta } from "@/lib/format";
 export const dynamic = "force-dynamic";
 
 export default async function Dashboard() {
-  const [counts, products, materials, dies, recent] = await Promise.all([
+  const [counts, products, materials, dies, recent, pendingCustomers] = await Promise.all([
     db.quoteRequest.groupBy({ by: ["status"], _count: true }),
     db.product.count({ where: { active: true } }),
     db.material.count({ where: { available: true } }),
     db.die.count({ where: { status: "EXISTENTE" } }),
     db.quoteRequest.findMany({ orderBy: { createdAt: "desc" }, take: 6, include: { items: true } }),
+    db.customer.count({ where: { status: "PENDIENTE" } }),
   ]);
   const c = (s: string) => counts.find((x) => x.status === s)?._count ?? 0;
   return (
     <div className="max-w-5xl">
       <h1 className="text-4xl">Resumen</h1>
-      <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {[
           ["Cotizaciones nuevas", c("NUEVA"), "/admin/cotizaciones?estado=NUEVA", true],
+          ["Clientes por aprobar", pendingCustomers, "/admin/clientes?estado=PENDIENTE", pendingCustomers > 0],
           ["Productos activos", products, "/admin/productos", false],
           ["Materiales disponibles", materials, "/admin/materiales", false],
           ["Guías existentes", dies, "/admin/guias", false],

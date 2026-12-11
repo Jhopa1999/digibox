@@ -4,6 +4,7 @@ import { ProductCard } from "@/components/site/ProductCard";
 import { listCategories, searchProducts } from "@/modules/catalog";
 import { PROCESS, SERVICES } from "@/modules/content";
 import { SITE, waLink } from "@/lib/site";
+import { db } from "@/lib/db";
 
 const ILLUSTRATION = (slug: string, name: string) => {
   const k = `${slug} ${name}`.toLowerCase();
@@ -13,8 +14,13 @@ const ILLUSTRATION = (slug: string, name: string) => {
 export const dynamic = "force-dynamic";
 
 export default async function Home() {
-  const [cats, featured] = await Promise.all([listCategories(), searchProducts({ featured: true, take: 4 })]);
-  const heroImgs = featured.map((p) => p.images[0]?.asset).filter(Boolean).slice(0, 3);
+  const [cats, featured, home] = await Promise.all([listCategories(), searchProducts({ featured: true, take: 4 }), db.homeImage.findMany({ include: { asset: true } })]);
+  const fallback = featured.map((p) => p.images[0]?.asset).filter(Boolean);
+  // cada hueco usa su imagen del panel; si falta, el respaldo de destacados (sin repetir)
+  const bySlot = [0, 1, 2].map((slot) => home.find((h) => h.slot === slot));
+  const used = new Set(bySlot.filter(Boolean).map((h) => h!.asset.key));
+  const spare = fallback.filter((a) => a && !used.has(a.key));
+  const heroImgs = bySlot.map((h) => (h ? { ...h.asset, alt: h.alt || h.asset.alt } : spare.shift()));
 
   const wa = waLink();
   return (
@@ -26,7 +32,7 @@ export default async function Home() {
             <p className="eyebrow">Fabricantes mayoristas</p>
             <h1 className="mt-4 text-4xl sm:text-5xl lg:text-6xl">Empaques troquelados hechos para tu marca</h1>
             <p className="mt-6 max-w-lg text-lg leading-relaxed text-muted">
-              Cajas, sobres y bolsas fabricados por volumen, con guías propias y materiales seleccionados. Vendemos al por mayor: cada referencia tiene su cantidad mínima de fabricación.
+              Cajas, sobres y bolsas fabricados por volumen, con materiales seleccionados. Vendemos al por mayor: cada referencia tiene su cantidad mínima de fabricación.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link href="/cotizar" className="btn btn-primary">Cotizar</Link>
@@ -128,7 +134,7 @@ export default async function Home() {
       <section className="mx-auto max-w-7xl px-4 py-16 lg:px-8 lg:py-20">
         <div className="rounded-[var(--db-radius-xl)] border border-line bg-mint px-6 py-14 text-center sm:px-16">
           <h2 className="mx-auto max-w-2xl text-3xl sm:text-4xl">¿Qué empaque necesitas fabricar?</h2>
-          <p className="mx-auto mt-4 max-w-lg text-muted">Cuéntanos producto, material y cantidad. Revisamos si ya tenemos la guía y te enviamos tu cotización.</p>
+          <p className="mx-auto mt-4 max-w-lg text-muted">Cuéntanos producto, material y cantidad. Te enviamos tu cotización.</p>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
             <Link href="/cotizar" className="btn btn-primary">Cotizar</Link>
             <Link href="/catalogo" className="btn btn-secondary">Ver catálogo</Link>

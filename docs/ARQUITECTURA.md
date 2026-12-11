@@ -7,7 +7,7 @@
 | Estilos | Tailwind CSS 4 | Tokens del kit de marca en `src/styles/digibox.tokens.css` (copia de `brand/`), clases de componentes en `src/app/globals.css`. Ver [MARCA.md](MARCA.md). |
 | Tipografía | Inter variable local (`next/font/local`) | Archivo WOFF2 en `src/app/fonts/` con licencia OFL 1.1; sin solicitudes a servicios externos de fuentes. |
 | Datos | Prisma 6. SQLite en desarrollo, PostgreSQL en producción | Mismo esquema; solo cambia `provider` y `DATABASE_URL`. |
-| Autenticación | Sesión JWT firmada (jose) en cookie httpOnly, contraseñas con bcrypt | Sin dependencias externas; roles `ADMIN` y `COMERCIAL`. |
+| Autenticación | Sesión JWT firmada (jose) en cookie httpOnly, contraseñas con bcrypt | Sin dependencias externas; roles `ADMIN` y `COMERCIAL` para el equipo y cuentas de clientes aparte. |
 | Imágenes | sharp | Cada foto se convierte a WebP en 480, 960 y 1600 px y se guarda una miniatura para el placeholder. |
 | Validación | Zod | En las solicitudes públicas (cotización y contacto). |
 
@@ -22,6 +22,9 @@ Product / Material / Die 1─N *Image ─N─1 MediaAsset   (galerías independi
 QuoteRequest 1─N QuoteItem ─► Product, Material, Die
              1─N QuoteAttachment, QuoteNote, QuoteStatusLog
 User (ADMIN | COMERCIAL)
+Customer 1─N Address, 1─N QuoteRequest   (clientes del sitio, separados de User)
+Setting (clave/valor, p. ej. shippingFlatCop)
+HomeImage (slot 0..2) ─N─1 MediaAsset   (fotos del encabezado del inicio)
 ```
 Decisiones clave:
 - **Guías independientes.** `Die` tiene código único, costo de fabricación (COP, entero), estado `EXISTENTE | POR_FABRICAR | INACTIVA`, fecha y observaciones. Su costo nunca se mezcla con el de las unidades.
@@ -29,6 +32,9 @@ Decisiones clave:
 - **Cantidades mínimas estructuradas.** `minOrderQty`, `unit`, `packSize` (múltiplo) y `qtyTiers` (escalas). La cotización ya valida el mínimo en el servidor, y la Fase 2 usará los mismos campos.
 - **Cotización con líneas.** Cada `QuoteItem` guarda producto, material, cantidad, medidas, si requiere guía nueva y la guía asignada. También guarda una copia del nombre del producto, para conservar el histórico aunque el producto cambie.
 - **Historial de estados** en `QuoteStatusLog` para trazabilidad.
+- **Clientes.** `Customer` guarda razón social, NIT, estado de aprobación y datos de facturación; `Address` las direcciones de entrega; `Setting` los valores editables como el envío fijo (`shippingFlatCop`); `HomeImage` las tres fotos del inicio, con respaldo en productos destacados si falta alguna.
+- **Dos sesiones separadas.** El equipo usa la cookie `digibox_session` y los clientes `digibox_customer` (JWT con audiencia `customer`, mismo `AUTH_SECRET`). `getSession()` del panel rechaza cualquier token con audiencia, así que una sesión de cliente nunca abre `/admin`. Al cambiar la contraseña de un usuario interno se guarda `User.passwordChangedAt` y se invalidan las demás sesiones emitidas antes. Los clientes funcionan igual: el JWT lleva `iat`, `Customer.passwordChangedAt` revoca sesiones anteriores y `getCustomer()` devuelve null para clientes SUSPENDIDOS (RECHAZADO conserva solo lectura vía `requireWritableCustomer`). En producción `AUTH_SECRET` es obligatorio (`src/lib/secret.ts`). El registro tiene límite por IP y el ingreso por correo+IP, en memoria (no compartido entre instancias).
+- **Guías internas.** `Die` y sus costos solo existen en el panel; el sitio público y la cuenta del cliente no los muestran.
 - Listas como colores, calibres, etiquetas y especificaciones se guardan como JSON en texto, compatible con SQLite. En PostgreSQL pueden migrarse a `jsonb` si se necesitan consultas sobre ellas.
 
 ## Imágenes y archivos
@@ -39,9 +45,9 @@ Decisiones clave:
 
 ## Seguridad
 - Todas las rutas y acciones del panel llaman a `requireUser()`; eliminar exige el rol `ADMIN`.
-- Límite de 5 intentos fallidos de inicio de sesión por correo en 15 minutos. Está en memoria: si hay varias instancias, moverlo a Redis.
+- Límite de 5 intentos fallidos de inicio de sesión por correo en 15 minutos, y de 5 contraseñas actuales erróneas al cambiar la contraseña. Está en memoria: si hay varias instancias, moverlo a Redis.
 - Formularios públicos con campo trampa (honeypot) contra bots y validación Zod en el servidor.
-- `/admin` está excluido en `robots.txt` y marcado `noindex`.
+- `/cuenta` y `/admin` están excluidos en `robots.txt` y marcado `noindex`.
 
 ## SEO
 - URLs amigables: `/catalogo`, `/producto/<slug>`, `/materiales`, `/como-trabajamos`, `/contacto`, `/cotizar`.

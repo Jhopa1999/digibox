@@ -16,3 +16,21 @@ export async function notifySales(subject: string, text: string) {
     console.error("No se pudo enviar el correo", e);
   }
 }
+
+/** Aviso a un cliente. Misma política que notifySales: sin Resend solo se registra en consola. */
+export async function notifyCustomer(to: string, subject: string, text: string) {
+  const key = process.env.RESEND_API_KEY;
+  if (!key) {
+    console.log(`[notificación a cliente] ${subject}`);
+    return;
+  }
+  try {
+    await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ from: process.env.MAIL_FROM ?? `DIGIBOX <no-reply@${new URL(process.env.SITE_URL ?? "http://localhost:3000").hostname}>`, to: [to], subject, text }),
+    });
+  } catch (e) {
+    console.error("No se pudo enviar el correo", e);
+  }
+}

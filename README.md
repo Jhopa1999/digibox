@@ -1,4 +1,4 @@
-# DIGIBOX · Catálogo y cotizaciones (Fase 1)
+# DIGIBOX · Catálogo, cotizaciones y cuentas de clientes
 
 Sitio web y panel administrativo para DIGIBOX, fabricante mayorista de empaques troquelados.
 
@@ -20,7 +20,28 @@ En desarrollo: `npm run dev`.
 | Administrador | admin@digibox.co | Digibox2026! |
 | Comercial | ventas@digibox.co | Ventas2026! |
 
-Cambiar estas contraseñas antes de publicar. El rol Comercial puede gestionar todo el contenido y las cotizaciones, pero no eliminar productos, categorías, materiales ni guías.
+Clientes de demostración: `compras@aprobado.example` (aprobado) y `compras@pendiente.example` (en revisión), clave `Cliente2026!!`.
+
+Cambiar estas contraseñas antes de publicar. Cada usuario del panel puede cambiar la suya en `/admin/cuenta`. El rol Comercial puede gestionar todo el contenido y las cotizaciones, pero no eliminar productos, categorías, materiales ni guías.
+
+## Rutas principales
+| Ruta | Para qué sirve |
+|---|---|
+| `/cuenta` | Clientes: registro, ingreso, perfil, direcciones, facturación y seguridad. Un cliente nuevo queda en revisión hasta que el equipo lo aprueba. |
+| `/admin/clientes` | Aprobar, rechazar o suspender clientes (administrador y comercial). |
+| `/admin/ajustes` | Valor de envío fijo (solo administrador). |
+| `/admin/inicio` | Las tres fotos del encabezado del inicio. Si falta una, se usa un producto destacado. |
+| `/admin/cuenta` | Cambiar la contraseña del usuario interno (enlace "Cambiar contraseña" en el panel). |
+
+Las guías y troqueles son solo internas: el sitio público y la cuenta del cliente no las muestran.
+
+## Pruebas
+Con el servidor en marcha y la base con datos de demostración:
+```bash
+NODE_PATH=<ruta con playwright>/node_modules node scripts/tests/panel.mjs      # imágenes del inicio y cambio de contraseña
+NODE_PATH=<ruta con playwright>/node_modules node scripts/tests/clientes.mjs   # registro, aprobación y cuenta
+node scripts/tests/no-guias.mjs                                                # el sitio público no revela guías
+```
 
 ## Marca
 El kit de marca DIGIBOX v1 está en `brand/` (fuente única: `brand/digibox-brand-v1/`). Los activos web se copian a `public/` y `src/styles/` con:
@@ -35,8 +56,8 @@ Teléfono, correo, dirección, horario y WhatsApp son opcionales y se definen co
 ## Estructura
 ```
 prisma/            esquema de datos, datos de demostración
-src/app/(public)   sitio público: inicio, catálogo, ficha, materiales, proceso, contacto, cotizar
-src/app/admin      panel: login, resumen, cotizaciones, productos, categorías, materiales, guías
+src/app/(public)   sitio público: inicio, catálogo, ficha, materiales, proceso, contacto, cotizar, cuenta
+src/app/admin      panel: login, resumen, cotizaciones, clientes, productos, categorías, materiales, guías, inicio, ajustes
 src/modules        lógica de dominio (catálogo, cotizaciones, acciones del panel)
 src/lib            base de datos, autenticación, imágenes, formato, utilidades
 src/components     componentes del sitio y del panel
@@ -64,6 +85,8 @@ Más detalle en [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md) y [docs/FASE-2.md](
    | `SITE_PHONE` | Opcional. Teléfono público |
    | `SITE_ADDRESS` | Opcional. Dirección pública |
    | `SITE_HOURS` | Opcional. Horario comercial |
+   | `RESEND_API_KEY` | Opcional. Envía correos de avisos (cotizaciones y estado de clientes). Sin valor, solo se registran en consola |
+   | `MAIL_FROM` | Opcional. Remitente de esos correos |
    | `AI_ENABLED` | `true` activa funciones de IA (apagado por defecto, sin interfaz para clientes) |
    | `STORAGE_DIR` | `/data` |
    | `ADMIN_EMAIL` | Correo del administrador inicial |
@@ -75,4 +98,4 @@ Al iniciar, `npm start` sincroniza el esquema, crea el administrador y las categ
 
 ### Datos de demostración (opcional)
 
-Desde la terminal del servicio (`railway run npm run db:seed`, o la shell de Railway) ejecuta `npm run db:seed`. Se niega a correr si ya hay productos; para forzarlo usa `SEED_FORCE=1`. No uses `npm run db:reset` en producción: borra todos los datos.
+Desde la terminal del servicio (`railway run npm run db:seed`, o la shell de Railway) ejecuta `npm run db:seed`. Se niega a correr si ya hay productos; para forzarlo usa `SEED_FORCE=1`. Con `NODE_ENV=production` el seed no crea los clientes demo (contraseña pública); para crearlos define `SEED_DEMO_CUSTOMERS=1`. No uses `npm run db:reset` en producción: borra todos los datos.

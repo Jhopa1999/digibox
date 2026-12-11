@@ -28,7 +28,6 @@ export default async function ProductPage({ params }: Params) {
   const p = await getProductBySlug(slug);
   if (!p) notFound();
   const related = (await searchProducts({ category: p.category.slug, take: 5 })).filter((r) => r.id !== p.id).slice(0, 4);
-  const hasExistingDie = p.dies.some((d) => d.die.status === "EXISTENTE");
   const wa = waLink(`Hola DIGIBOX, quiero cotizar ${p.name} (ref. ${p.code}).`);
   const colors = list(p.colors), gauges = list(p.gauges), tags = list(p.tags), t = tiers(p.qtyTiers);
 
@@ -94,18 +93,9 @@ export default async function ProductPage({ params }: Params) {
 
         <aside className="space-y-6">
           <div className="rounded-[var(--db-radius-lg)] bg-dark-surface p-6 text-dark-text">
-            <p className="text-xs font-bold uppercase tracking-[.12em] text-dark-primary">Guía / troquel</p>
-            {p.dies.length === 0 ? (
-              <p className="mt-3 text-sm leading-relaxed text-dark-muted">Esta referencia se fabrica según tus medidas. Si requiere una guía nueva, su costo se cotiza por separado y queda guardada para tus próximos pedidos.</p>
-            ) : (
-              <>
-                <p className="mt-3 font-sans text-xl">{hasExistingDie ? "Guía existente: no pagas troquel de nuevo" : "Requiere guía nueva"}</p>
-                <p className="mt-2 text-sm leading-relaxed text-dark-muted">
-                  {hasExistingDie ? "Ya contamos con la guía de esta referencia en inventario. La reutilizamos sin costo inicial de troquel." : "Fabricaremos la guía y su costo se incluye una sola vez en la cotización. Después se reutiliza."}
-                </p>
-                <ul className="mt-4 space-y-1.5 text-sm text-dark-text">{p.dies.map((d) => <li key={d.dieId}>• {d.die.code} · {d.die.name}</li>)}</ul>
-              </>
-            )}
+            <p className="text-xs font-bold uppercase tracking-[.12em] text-dark-primary">Medidas especiales o diseño nuevo</p>
+            <p className="mt-3 text-sm leading-relaxed text-dark-muted">¿Necesitas otra medida o un diseño propio de esta referencia? Cuéntanos qué buscas y te enviamos una cotización a la medida.</p>
+            <Link href={`/cotizar?producto=${p.slug}`} className="btn btn-primary mt-5">Solicita una cotización</Link>
           </div>
         </aside>
       </div>

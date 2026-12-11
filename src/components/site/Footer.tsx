@@ -11,7 +11,7 @@ export function Footer() {
         <div className="lg:col-span-2">
           <Logo light />
           <p className="mt-5 max-w-sm text-sm leading-relaxed text-dark-muted">
-            Fabricamos cajas, sobres, bolsas y empaques troquelados por volumen. Producción industrial con guías propias y materiales seleccionados.
+            Fabricamos cajas, sobres, bolsas y empaques troquelados por volumen. Producción industrial y materiales seleccionados.
           </p>
         </div>
         <div>

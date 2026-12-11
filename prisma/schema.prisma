@@ -17,6 +17,7 @@ model User {
   role         String   @default("COMERCIAL") // ADMIN | COMERCIAL
   active       Boolean  @default(true)
   createdAt    DateTime @default(now())
+  passwordChangedAt DateTime? // sesiones emitidas antes de esta fecha dejan de valer
   notes        QuoteNote[]
 }
 
@@ -34,6 +35,17 @@ model MediaAsset {
   materialImages MaterialImage[]
   dieImages      DieImage[]
   categories     Category[]
+  homeImages     HomeImage[]
+}
+
+// Imágenes del héroe del inicio (slot 0 principal, 1 y 2 secundarias)
+model HomeImage {
+  id        String     @id @default(cuid())
+  slot      Int        @unique
+  assetId   String
+  asset     MediaAsset @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  alt       String     @default("")
+  updatedAt DateTime   @updatedAt
 }
 
 // ───────── Catálogo ─────────
@@ -182,7 +194,8 @@ model QuoteRequest {
   phone       String
   email       String
   comments    String   @default("")
-  customerId  String?  // Fase 2: relación con Customer
+  customerId  String?
+  customer    Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
@@ -235,4 +248,60 @@ model QuoteStatusLog {
   quote     QuoteRequest @relation(fields: [quoteId], references: [id], onDelete: Cascade)
   status    String
   createdAt DateTime @default(now())
+}
+
+// ───────── Clientes (Fase 2): entidad y sesión separadas de User ─────────
+model Customer {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  companyName  String   // razón social
+  tradeName    String   @default("") // nombre comercial
+  nit          String   @unique // sin puntos ni dígito de verificación
+  contactName  String
+  phone        String
+  status       String   @default("PENDIENTE") // PENDIENTE | APROBADO | RECHAZADO | SUSPENDIDO
+  statusNote   String   @default("")
+  approvedAt   DateTime?
+  approvedById String?
+  termsAcceptedAt DateTime?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  lastLoginAt  DateTime?
+  passwordChangedAt DateTime? // sesiones emitidas antes de esta fecha dejan de valer
+
+  // Datos de facturación
+  billingName    String @default("") // razón social de facturación
+  billingNit     String @default("")
+  billingDv      String @default("")
+  billingEmail   String @default("")
+  billingAddress String @default("")
+  billingCity    String @default("")
+  billingDept    String @default("")
+  taxResponsibility String @default("")
+
+  addresses Address[]
+  quotes    QuoteRequest[]
+}
+
+model Address {
+  id          String   @id @default(cuid())
+  customerId  String
+  customer    Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  label       String
+  contactName String
+  phone       String
+  department  String
+  city        String
+  line1       String
+  line2       String   @default("")
+  notes       String   @default("")
+  isDefault   Boolean  @default(false)
+  createdAt   DateTime @default(now())
+}
+
+// Configuración editable desde el panel (clave/valor). Clave actual: shippingFlatCop
+model Setting {
+  key   String @id
+  value String
 }

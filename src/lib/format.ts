@@ -14,7 +14,7 @@ export function slugify(s: string) {
 }
 
 export const QUOTE_STATUSES = [
-  { value: "NUEVA", label: "Nueva", tone: "bg-jade/10 text-jade" },
+  { value: "NUEVA", label: "Nueva", tone: "bg-mint text-jade-dark" },
   { value: "EN_REVISION", label: "En revisión", tone: "bg-warning-bg text-warning" },
   { value: "COTIZADA", label: "Cotizada", tone: "bg-mint text-jade-dark" },
   { value: "EN_NEGOCIACION", label: "En negociación", tone: "bg-ai-bg text-ai" },
@@ -31,3 +31,11 @@ export const DIE_STATUSES = [
 export const dieLabel = (v: string) => DIE_STATUSES.find((s) => s.value === v)?.label ?? v;
 
 export const MATERIAL_KINDS = ["Cartulina", "Papel especial", "Cartón", "Plástico", "Otro"];
+
+export const CUSTOMER_STATUSES = [
+  { value: "PENDIENTE", label: "Pendiente", tone: "bg-warning-bg text-warning" },
+  { value: "APROBADO", label: "Aprobado", tone: "bg-success-bg text-success" },
+  { value: "RECHAZADO", label: "Rechazado", tone: "bg-danger-bg text-danger" },
+  { value: "SUSPENDIDO", label: "Suspendido", tone: "bg-paper text-muted ring-1 ring-line" },
+] as const;
+export const customerStatusMeta = (v: string) => CUSTOMER_STATUSES.find((s) => s.value === v) ?? CUSTOMER_STATUSES[0];
