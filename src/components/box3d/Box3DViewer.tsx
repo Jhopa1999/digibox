@@ -185,7 +185,7 @@ export default function Box3DViewer({ data, onClose }: { data: Box3dData; onClos
             <button type="button" className="btn btn-secondary btn-sm" onClick={play} disabled={playing} data-testid="box3d-play">Ver animación de armado</button>
           )}
           <p className="text-xs text-muted" data-testid="box3d-note">
-            Ilustración aproximada del armado a partir de las medidas del producto. No es el plano del troquel ni una muestra física; el color y la textura pueden variar del material real.
+            Ilustración aproximada del armado a partir de las medidas del producto. No es un plano técnico ni una muestra física; el color y la textura pueden variar del material real.
             {reduced ? " La animación está desactivada por tu preferencia de movimiento reducido; usa el control de armado." : ""}
           </p>
         </div>
