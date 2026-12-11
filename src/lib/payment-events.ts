@@ -1,5 +1,7 @@
 import { db } from "./db";
+import { clearPaidCartLines } from "./cart-clear";
 import { notifySales } from "./notify";
+import { sendOrderMail } from "./order-mail";
 import { SITE } from "./site";
 import { cop } from "./format";
 import { mapStatus, wompiConfig } from "./wompi";
@@ -63,6 +65,7 @@ export async function applyTransactionEvent(body: { data?: { transaction?: Tx } 
   const providerTransactionId = typeof t.id === "string" ? t.id : null;
   let paidNow = false;
   let alreadyPaidOrder = false;
+  let paidOnCancelled = false;
   const applied = await db.$transaction(async (tx) => {
     const upd = await tx.payment.updateMany({
       where: { id: payment.id, status: status === "APPROVED" ? { not: "APPROVED" } : "PENDING" },
@@ -70,14 +73,23 @@ export async function applyTransactionEvent(body: { data?: { transaction?: Tx } 
     });
     if (upd.count === 0) return false;
     if (status === "APPROVED") {
-      const paid = await tx.order.updateMany({ where: { id: payment.orderId, paymentStatus: { not: "PAGADO" } }, data: { paymentStatus: "PAGADO", status: "CONFIRMADO", paidAt: new Date() } });
+      const paid = await tx.order.updateMany({ where: { id: payment.orderId, paymentStatus: { not: "PAGADO" } }, data: { paymentStatus: "PAGADO", paymentMethod: "WOMPI", paidAt: new Date() } });
       if (paid.count === 1) {
         paidNow = true;
-        // Solo las líneas pagadas: lo que el cliente agregó después de iniciar el pago se conserva.
-        for (const it of payment.order.items) {
-          if (!it.productId || !it.materialId) continue;
-          await tx.cartItem.deleteMany({ where: { cart: { customerId: payment.order.customerId }, productId: it.productId, materialId: it.materialId, gauge: it.gauge, quantity: it.quantity } });
+        // Solo PENDIENTE_PAGO pasa a CONFIRMADO; un pedido cancelado conserva su estado y exige reembolso manual.
+        const conf = await tx.order.updateMany({ where: { id: payment.orderId, status: "PENDIENTE_PAGO" }, data: { status: "CONFIRMADO" } });
+        if (conf.count === 1) {
+          await tx.orderStatusLog.create({ data: { orderId: payment.orderId, kind: "ESTADO", fromStatus: "PENDIENTE_PAGO", toStatus: "CONFIRMADO", note: "Pago aprobado", customerVisible: true } });
+        } else {
+          const cur = await tx.order.findUnique({ where: { id: payment.orderId }, select: { status: true } });
+          if (cur?.status === "CANCELADO") {
+            await tx.order.update({ where: { id: payment.orderId }, data: { refundRequired: true } });
+            await tx.orderStatusLog.create({ data: { orderId: payment.orderId, kind: "NOTA", note: "Pago aprobado sobre un pedido cancelado: requiere reembolso manual", customerVisible: false } });
+            paidOnCancelled = true;
+          }
         }
+        // Solo las líneas pagadas: lo que el cliente agregó después de iniciar el pago se conserva.
+        await clearPaidCartLines(tx, payment.order);
       } else alreadyPaidOrder = true;
     }
     return true;
@@ -85,10 +97,49 @@ export async function applyTransactionEvent(body: { data?: { transaction?: Tx } 
   if (!applied) return { outcome: "duplicate" };
 
   const o = payment.order;
-  if (paidNow) {
+  if (paidOnCancelled) {
+    await notifySales(`Pago aprobado sobre pedido cancelado ${o.number}`, `${o.customer.companyName} pagó ${cop(o.total)} (${payment.reference}) en un pedido que ya estaba cancelado. El pedido quedó marcado "Requiere reembolso manual": devuelve el dinero desde el panel de Wompi.\n\n${SITE.url}/admin/pedidos/${o.id}`);
+  } else if (paidNow) {
     await notifySales(`Pedido ${o.number} pagado`, `${o.customer.contactName} (${o.customer.companyName}) pagó ${cop(o.total)} (IVA incluido, envío ${cop(o.shipping)}).\nReferencia: ${payment.reference}\n\n${SITE.url}/admin/pedidos`);
   } else if (alreadyPaidOrder) {
     await notifySales(`Pago duplicado en ${o.number}`, `Llegó un segundo pago aprobado (${payment.reference}) para un pedido que ya estaba pagado. Revisa y gestiona la devolución.\n\n${SITE.url}/admin/pedidos`);
   }
+  // El correo nunca puede romper el webhook: sendOrderMail ya captura sus errores y aquí se protege además todo el bloque.
+  if (paidNow && !paidOnCancelled) {
+    try { await sendOrderMail("PAGO_APROBADO", o); } catch (e) { console.error("Aviso de pago no enviado", e); }
+  }
   return { outcome: "applied" };
+}
+
+export type ReconcileResult =
+  | { ok: true; outcome: EventResult["outcome"] | "pending"; wompiStatus: string }
+  | { ok: false; kind: "no_transaction" | "unavailable" | "invalid"; error: string };
+
+/**
+ * Reconciliación manual de un pago PENDING: consulta en Wompi las transacciones de su referencia y aplica la más reciente
+ * con la misma applyTransactionEvent del webhook (idempotente; un APPROVED se vuelve a confirmar con GET /transactions/{id}).
+ * Si la transacción sigue PENDING no se toca nada. Nunca lanza: Wompi caído o sin transacción devuelve { ok: false }.
+ */
+export async function reconcilePendingPayment(paymentId: string): Promise<ReconcileResult> {
+  const payment = await db.payment.findUnique({ where: { id: paymentId }, select: { id: true, provider: true, status: true, reference: true } });
+  if (!payment || payment.provider !== "WOMPI") return { ok: false, kind: "invalid", error: "No encontramos un pago de Wompi para consultar." };
+  if (payment.status !== "PENDING") return { ok: false, kind: "invalid", error: "Este pago ya no está pendiente." };
+  try {
+    const cfg = wompiConfig();
+    const res = await fetch(`${cfg.base}/transactions?reference=${encodeURIComponent(payment.reference)}`, { headers: { Authorization: `Bearer ${cfg.privateKey}` }, cache: "no-store", signal: AbortSignal.timeout(8000) });
+    if (!res.ok) return { ok: false, kind: "unavailable", error: `Wompi respondió HTTP ${res.status}. Intenta de nuevo en unos minutos.` };
+    const list = (await res.json())?.data;
+    const txs = (Array.isArray(list) ? list : []).filter((t): t is Tx & { created_at?: unknown } => !!t && typeof t === "object" && (t as Tx).reference === payment.reference);
+    if (txs.length === 0) return { ok: false, kind: "no_transaction", error: "Wompi aún no tiene transacción para este pago." };
+    const time = (t: { created_at?: unknown }) => (typeof t.created_at === "string" ? Date.parse(t.created_at) || 0 : 0);
+    const tx = txs.reduce((a, b) => (time(b) > time(a) ? b : a));
+    const status = mapStatus(tx.status);
+    if (status === "PENDING") return { ok: true, outcome: "pending", wompiStatus: status };
+    const body = { data: { transaction: tx } };
+    const r = await applyTransactionEvent(body, JSON.stringify(body), `recon:${payment.id}:${status}`);
+    return { ok: true, outcome: r.outcome, wompiStatus: status };
+  } catch (e) {
+    console.error("Reconciliación con Wompi fallida", e instanceof Error ? e.message : e);
+    return { ok: false, kind: "unavailable", error: "No pudimos consultar a Wompi. Intenta de nuevo en unos minutos." };
+  }
 }

@@ -38,7 +38,7 @@ Hecho en la etapa 3: `Cart` y `CartItem` (ver «Etapa 3: carrito»).
 
 Hecho en la etapa 4 (ver «Etapa 4: checkout y pagos»): `Order`, `OrderItem` y `Payment`.
 
-Pendientes (etapa 5): `OrderStatusLog` (historial de estados de fabricación) y el vínculo `Order.quoteId` para convertir una cotización aprobada en pedido. `OrderItem.customization` no existe; lo personalizado sigue yendo por cotización.
+Hecho en la etapa 5 (ver «Etapa 5: pedidos»): `OrderStatusLog` (historial) y el vínculo `Order.quoteId` para convertir una cotización aprobada en pedido. `OrderItem.customization` no existe; lo personalizado sigue yendo por cotización y llega al pedido como `OrderItem.notes`.
 
 ## Cómo encaja con lo existente
 | Necesidad | Dato ya disponible |
@@ -53,7 +53,7 @@ Pendientes (etapa 5): `OrderStatusLog` (historial de estados de fabricación) y 
 2. **Hecha.** Precios por volumen (`PriceTier`) editables en el panel y visibles solo para clientes aprobados. Detalle en la sección siguiente.
 3. **Hecha.** Carrito persistente (`Cart` y `CartItem`) con validación de mínimos y de múltiplos, solo para clientes aprobados. Detalle en la sección «Etapa 3: carrito». El pago en línea no se construyó.
 4. **Hecha.** Checkout con Wompi (modo pruebas), webhook firmado en `/api/pagos/wompi` y registro en `Payment`. Detalle en la sección «Etapa 4: checkout y pagos».
-5. Pedidos: estados de fabricación (`CONFIRMADO`, `EN_PRODUCCION`, `LISTO`, `DESPACHADO`, `ENTREGADO`), historial, notificaciones por correo y WhatsApp, y conversión de una cotización aprobada a pedido desde el panel.
+5. **Hecha.** Pedidos: estados de fabricación, historial, cancelación, avisos por correo, conversión de cotización aprobada en pedido, pago en línea y fuera de línea, reconciliación con Wompi expiración manual y automática. Detalle en la sección «Etapa 5: pedidos». El WhatsApp automático queda pendiente.
 
 ## Etapa 2: precios por volumen
 
@@ -199,9 +199,99 @@ Las pruebas con Wompi necesitan `node --env-file=.env` tanto para el servidor co
 ### Decisiones pendientes del dueño
 - **IVA desglosado en factura:** los precios traen IVA 19 % incluido y el pedido guarda un solo total; falta definir cómo se desglosa en la factura.
 - **Facturación electrónica:** no está integrada; hoy el pedido solo guarda los datos de facturación.
-- **Expiración de pedidos pendientes:** un pedido sin pagar queda en `PENDIENTE_PAGO` indefinidamente. Falta decidir cuándo se cancela.
+- **Expiración de pedidos pendientes:** resuelta en la etapa 5 (manual y automática, ver «Etapa 5: pedidos»).
 - **Reintentos:** hoy se permiten sin límite sobre el mismo pedido. Falta decidir si se limitan.
 - **Reembolsos y anulaciones:** no hay flujo; un pago duplicado solo avisa al equipo y la devolución se hace en el panel de Wompi.
-- **Correo al cliente:** la confirmación por correo llega con la etapa 5 (hoy solo se avisa al equipo).
+- **Correo al cliente:** resuelto en la etapa 5 (ver «Avisos por correo»).
 - **Métodos de pago:** el Web Checkout ofrece los habilitados en la cuenta de Wompi; falta decidir cuáles se activan.
 - **Llaves de producción:** hay que solicitarlas a Wompi, cargarlas en Railway, poner `WOMPI_ENV=production` y registrar la URL de eventos de producción.
+
+## Etapa 5: pedidos
+
+### Modelo
+Cambios aditivos, compatibles con SQLite y PostgreSQL (`prisma db push` sobre una base con pedidos no pide `--accept-data-loss`).
+- `Order` agrega: `paymentMethod` (`WOMPI` o `TRANSFERENCIA`, vacío mientras no se paga), `source` (`TIENDA` por defecto o `COTIZACION`), `quoteId` (único, opcional, relación con `QuoteRequest` con `SetNull`: una cotización, un pedido), `carrier`, `trackingNumber`, `shippedAt`, `deliveredAt`, `cancelledAt`, `cancelReason` y `refundRequired`.
+- `OrderItem` agrega `notes` (en pedidos de cotización lleva la medida especial, `QuoteItem.customSize`).
+- `OrderStatusLog`: `kind` (`ESTADO`, `NOTA` o `MENSAJE`), `fromStatus`, `toStatus`, `note`, `customerVisible`, `userId`, `userName` (copia del nombre) y `createdAt`. Sin autor significa que lo hizo el sistema (webhook, reconciliación). Se borra en cascada con el pedido.
+
+### Máquina de estados
+Lógica pura en `src/lib/order-status.ts` (probada con `tsx`). `Order.status` es el estado de fabricación y `Order.paymentStatus` sigue separado.
+
+| Desde | Hacia | Quién lo hace |
+|---|---|---|
+| `PENDIENTE_PAGO` | `CONFIRMADO` | Solo un pago: webhook, reconciliación o pago fuera de línea. Nunca el selector manual. |
+| `CONFIRMADO` | `EN_PRODUCCION` | Panel (administrador o comercial) |
+| `EN_PRODUCCION` | `LISTO` | Panel |
+| `LISTO` | `DESPACHADO` | Panel, con transportadora y guía de transporte opcionales (máximo 80 caracteres) |
+| `DESPACHADO` | `ENTREGADO` | Panel |
+| `PENDIENTE_PAGO`, `CONFIRMADO`, `EN_PRODUCCION`, `LISTO` | `CANCELADO` | Panel, con motivo obligatorio |
+
+- Solo se avanza un paso a la vez y exige pedido pagado. **No hay retrocesos**: una corrección se deja como nota. `DESPACHADO` y `ENTREGADO` no se cancelan, y `CANCELADO` y `ENTREGADO` son finales.
+- Las transiciones se validan en el servidor contra el estado leído de la base. El cambio se aplica con `updateMany` condicionado al estado anterior dentro de una transacción junto con su registro del historial; si otro usuario cambió el pedido antes, responde «el pedido cambió, recarga». Un POST forzado desde el navegador con una transición inválida se rechaza.
+- `DESPACHADO` fija `shippedAt` (y guarda transportadora y guía de transporte); `ENTREGADO` fija `deliveredAt`.
+
+### Cancelación y reembolso manual
+- `cancelOrder` exige motivo. Si el pedido está pagado, marca `refundRequired` y la pantalla muestra «Requiere reembolso manual en Wompi». **El sistema no llama a Wompi para reembolsar**: la devolución se hace a mano en el panel de Wompi.
+- Si llega un evento `APPROVED` para un pedido ya `CANCELADO`, se guarda el pago, `paymentStatus` queda `PAGADO`, el estado sigue `CANCELADO`, se marca `refundRequired`, se deja una nota interna y se avisa al equipo («Pago aprobado sobre pedido cancelado»).
+
+### Quién puede qué
+- **Solo ADMIN:** registrar un pago fuera de línea (`markPaidOffline`), cancelar un pedido con pago aprobado (exige reembolso manual) y la expiración manual. Las acciones validan el rol en el servidor con `requireUser(["ADMIN"])` o, en `cancelOrder`, comprobando `paymentStatus`; el panel oculta los botones a COMERCIAL (en un pedido pagado le muestra un aviso).
+- **ADMIN y COMERCIAL:** cancelar pedidos sin pagar (`cancelOrder` con `onlyUnpaid` para COMERCIAL, de modo que si el pago se aprueba entretanto no cancela), cambiar el estado de fabricación, notas y consulta de pagos a Wompi.
+
+### Historial y notas
+En `/admin/pedidos/[id]` están las tarjetas «Estado de fabricación», «Notas y mensajes» (casilla «Visible para el cliente») e «Historial» (fecha, estado, autor y tipo; las notas internas van marcadas «Interna»). El cliente solo ve en `/cuenta/pedidos/[number]` las entradas `customerVisible`, una línea de tiempo (`CONFIRMADO` a `ENTREGADO`, con `aria-current` y texto además de color, y `CANCELADO` como estado propio), transportadora y guía de transporte cuando existen, y totales con «IVA incluido». Las consultas filtran por el `customerId` de la sesión: un pedido ajeno responde 404. Un cliente pendiente puede ver sus pedidos propios, uno suspendido no. Notas internas, `userId` y datos de guías o troqueles no se seleccionan ni viajan en HTML o RSC.
+
+### Avisos por correo
+`src/lib/order-mail.ts` arma una plantilla de texto común (saludo, estado, mensaje visible opcional, enlace a `/cuenta/pedidos/NUM`, firma DIGIBOX). Envía correo al cliente (`billingEmail`, con respaldo en el correo del cliente) en: pago aprobado, `EN_PRODUCCION`, `DESPACHADO` (con transportadora y guía si hay), `ENTREGADO`, `CANCELADO` (con motivo) y pedido listo para pago (conversión de cotización). **`LISTO` solo envía correo si el equipo escribe un mensaje visible**; si no, solo cambia la línea de tiempo. Al equipo (`notifySales`) se avisa en cancelaciones, pago fuera de línea y pagos anómalos.
+- Sin `RESEND_API_KEY` no se envía nada: `notifyCustomer` registra en consola `[notificación a cliente] ab***@dominio · asunto` (correo enmascarado, sin cuerpo).
+- Todo envío va protegido con `try/catch`, con tiempo máximo de 8 segundos. Un fallo se registra y **nunca** rompe el cambio de estado ni el webhook (que no responde 500 por un correo).
+
+### Conversión de una cotización aprobada
+`linkQuoteCustomer` y `createOrderFromQuote` en `src/modules/admin/quotes.ts`; la tarjeta «Convertir en pedido» está en `/admin/cotizaciones/[id]` y solo aparece con la cotización `APROBADA`.
+- **Reglas:** la cotización debe estar `APROBADA` y vinculada a un cliente `APROBADO`; la dirección de entrega debe ser del cliente; cada línea necesita producto y material resolubles. El equipo fija el precio unitario (entero COP, 1 a 100.000.000, IVA incluido) de cada línea y el envío (entero de 0 a 100.000.000). El servidor calcula subtotal, líneas y total; cualquier monto del navegador se ignora. Con precios inválidos el formulario conserva lo escrito.
+- **Envío 0:** en pedidos de cotización significa «Sin costo» (el equipo lo decide de forma explícita). La regla de la etapa 4, donde envío 0 bloquea el pago del carrito, no cambia.
+- **Una sola vez:** `quoteId` es único. Una segunda conversión, incluso en paralelo (se captura `P2002`), devuelve el pedido existente sin duplicar. La cotización queda `APROBADA` y muestra el enlace al pedido.
+- **Sin cliente vinculado:** no se puede convertir. La tarjeta ofrece vincular un cliente `APROBADO` existente (solo si `customerId` es nulo). Desde el panel no se crean clientes.
+- **Qué no se copia:** `dieId` y `needsNewDie` nunca pasan al pedido y no se consulta `Die`. Las medidas especiales sí van a `OrderItem.notes`. El cliente no ve «guía» ni «troquel» en estos pedidos.
+- Se crea en `PENDIENTE_PAGO`, con `source = COTIZACION`, historial inicial y aviso «tu pedido está listo para pago».
+
+### Pago en línea y fuera de línea de un pedido existente
+- **En línea:** `payOrder(number)` en `src/modules/checkout.ts`. Solo para pedidos propios con estado `PENDIENTE_PAGO` y pago `PENDIENTE`. El monto sale de `Order.total` en la base (nunca del navegador) y firma la integridad; reutiliza el `Payment` `PENDING` o crea uno con referencia nueva. El botón «Pagar con Wompi» está en `/cuenta/pedidos/[number]` y el webhook de la etapa 4 hace el resto.
+- **Fuera de línea (transferencia):** `markPaidOffline` en `src/modules/admin/orders.ts`. Solo con `PENDIENTE_PAGO` y pago `PENDIENTE`. El equipo escribe una referencia o comprobante obligatorio (máximo 80 caracteres) y una nota. En una transacción crea un `Payment` con `provider = MANUAL`, `APPROVED`, referencia `MANUAL-<número>-<aleatorio>`, **el comprobante en `Payment.providerTransactionId`**, y deja el pedido `PAGADO`, `CONFIRMADO`, `paymentMethod = TRANSFERENCIA`, con historial con autor y la nota como nota interna. Un pago Wompi aprobado después cae en «Pago duplicado». El panel y la cuenta muestran el método («Wompi» o «Transferencia»).
+
+### Reconciliación con Wompi
+En el detalle del pedido, cada pago `PENDING` tiene el botón «Consultar estado en Wompi» (`reconcilePayment`, administrador o comercial). `reconcilePendingPayment` (`src/lib/payment-events.ts`) consulta `GET {base}/transactions?reference=REF` con la llave privada (8 segundos de tope), toma la transacción más reciente con referencia exacta y la pasa por `applyTransactionEvent` (la misma lógica del webhook, con checksum sintético `recon:<id>:<estado>`). Así hereda la confirmación de referencia, monto y moneda y la idempotencia: pulsar dos veces, en paralelo o recibir luego el webhook aplica el efecto una sola vez. Si Wompi no responde o aún no tiene transacción («Wompi aún no tiene transacción para este pago»), muestra el error y no cambia nada. Un pago que sigue pendiente tampoco cambia.
+
+### Expiración manual de pedidos sin pago
+En `/admin/pedidos`, solo para administrador: «Cancelar pedidos sin pago con más de N días» (N de 1 a 90, por defecto 7, con confirmación). Para cada pedido `PENDIENTE_PAGO` más viejo que N días reconcilia primero sus pagos pendientes. Se omite el pedido si algún pago queda `APPROVED` (se aplica el pago) o sigue `PENDING` en Wompi, o si el pago es inválido. Si Wompi no responde, cuenta como error y no cancela; que Wompi no tenga transacción no impide cancelar. Cancela con el motivo «Expirado por falta de pago» (sin `refundRequired`), con historial, autor y aviso al cliente. Procesa como máximo 200 pedidos por ejecución y muestra «Resultado: N cancelados, N omitidos, N con error». Es el botón manual; el mismo cálculo (`expireOrders`, `src/lib/order-expiry.ts`) lo usa la expiración automática.
+
+### Expiración automática de pedidos sin pago
+- **Cómo se dispara:** de forma oportunista. Al cargar `/admin/pedidos` (ADMIN o COMERCIAL) la página programa `maybeAutoExpire()` con `after()` de Next, es decir, después de responder, sin demorar la pantalla. No hay cron externo, ni `setInterval`, ni endpoint interno que proteger. Se eligió porque un solo contenedor de Railway no necesita nada más y no abre una superficie nueva. **Limitación:** si nadie abre el panel de pedidos, no corre. Un pedido vencido sigue sin pago en el sistema, pero el cliente no pierde nada, y se cancela la próxima vez que alguien del equipo entre.
+- **Límite de frecuencia:** como máximo una vez por hora. La última ejecución se guarda en `Setting` (clave `orderExpiryLastRun`, milisegundos). El turno se reclama con un compare-and-set (`updateMany` con el valor anterior), así que dos peticiones o instancias simultáneas no ejecutan dos veces. La marca se guarda al reclamar: si la ejecución falla, espera a la siguiente hora. Funciona igual en SQLite y Postgres, sin cambios de esquema.
+- **Plazo:** variable `ORDER_EXPIRY_DAYS` (entero de 1 a 90); por defecto 7 días. Un valor inválido vuelve a 7.
+- **Lote:** 20 pedidos por ejecución, de los más viejos a los más nuevos. El resto sigue en la siguiente hora (el botón manual procesa hasta 200). Los pedidos omitidos (pago `PENDING` en Wompi) cuentan dentro del lote y se reintentan cada hora.
+- **Qué hace por pedido:** lo mismo que el botón manual (reconcilia con Wompi, omite si hay pago aprobado o en proceso o si Wompi no responde, cancela con «Expirado por falta de pago» sin reembolso). El autor en el historial es «Sistema» (`userId` nulo). Nunca lanza: un error se registra en el log.
+- La lógica de cancelación está en `src/lib/order-cancel.ts` y no en el archivo de acciones (`"use server"`), porque todo lo que exporta un archivo `"use server"` queda expuesto como endpoint y esta ruta no valida sesión.
+
+### Pago fuera de línea y carrito
+`markPaidOffline` vacía del carrito del cliente las líneas pagadas del pedido (mismo producto, material, calibre y cantidad) dentro de la misma transacción, con `clearPaidCartLines` (`src/lib/cart-clear.ts`), la misma función que usa el webhook al aprobar un pago. Lo que el cliente agregó después se conserva.
+
+### Pruebas
+- `scripts/tests/pedidos-estados.ts` (tsx, puro): todas las transiciones válidas e inválidas, cancelaciones y `nextStatuses`.
+- `scripts/tests/pedidos.mjs` (playwright): avance de estados con historial, autor y fechas; transición inválida forzada; nota interna oculta y mensaje visible; aislamiento entre clientes; cancelación con y sin pago; evento `APPROVED` sobre pedido cancelado; avisos y fallo simulado de correo.
+- `scripts/tests/pedidos-cotizacion.mjs` (playwright): reglas de conversión, precios inválidos, una sola conversión (también en paralelo), que el cliente no vea guías, `payOrder`, webhook y pago fuera de línea.
+- `scripts/tests/pedidos-reconciliacion.mjs` (playwright, API de Wompi simulada en el puerto 4599): reconciliación idempotente, `DECLINED`, pendiente, Wompi caído, expiración y permisos.
+- `scripts/tests/pedidos-roles-expiracion.mjs` (playwright): COMERCIAL no ve ni puede registrar un pago fuera de línea ni cancelar un pedido pagado (se repite en el servidor la petición capturada del administrador), sí cancela uno sin pagar; el pago fuera de línea vacía solo las líneas pagadas del carrito; la expiración automática respeta los 7 días, el lote de 20 y una ejecución por hora.
+- `no-guias.mjs` y `axe-cuenta.mjs` cubren el detalle del pedido, el pedido de cotización y la tarjeta de conversión.
+- Cómo correrlas: servidor en `:3000` (Wompi real) y `:3001` con `WOMPI_TEST_API_BASE=http://127.0.0.1:4599/v1`; `pagos`, `pedidos-cotizacion`, `pedidos-reconciliacion`, `pedidos` y `pedidos-roles-expiracion` usan `BASE=http://localhost:3001` y `SERVER_LOG` del segundo servidor; `pedidos.mjs` levanta además uno propio en `:3002` con una `RESEND_API_KEY` falsa. La secuencia completa está en el script de QA `all.sh` (fuera del repositorio) que arranca con `npm run db:reset`.
+
+### Decisiones pendientes del dueño
+- **Expiración automática:** resuelta (oportunista, cada hora, 7 días por defecto, `ORDER_EXPIRY_DAYS`). Si se quiere que corra sin que nadie abra el panel, habría que agregar un cron externo.
+- **Reembolsos automáticos:** hoy se marcan como «Requiere reembolso manual» y se devuelven en el panel de Wompi.
+- **Facturación electrónica e IVA desglosado:** siguen sin integrarse.
+- **WhatsApp automático:** solo se avisa por correo; el WhatsApp no se envía desde el sistema.
+- **Datos de contacto reales:** teléfono, correo, dirección y WhatsApp siguen pendientes del dueño.
+- **Retrocesos de estado:** hoy no se permiten (se corrige con una nota). Falta decidir si el administrador puede devolver un pedido.
+- **Cancelar pedidos despachados:** `DESPACHADO` y `ENTREGADO` no se cancelan. Falta definir el proceso de devoluciones.
+- **Envío 0 en cotizaciones:** se muestra «Sin costo». Falta confirmar que ese es el criterio comercial.
+- **Aviso al cliente en `LISTO`:** hoy solo con mensaje visible; falta decidir si siempre se envía correo.

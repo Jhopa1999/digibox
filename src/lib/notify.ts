@@ -17,19 +17,25 @@ export async function notifySales(subject: string, text: string) {
   }
 }
 
-/** Aviso a un cliente. Misma política que notifySales: sin Resend solo se registra en consola. */
+/** Destinatario enmascarado para el registro: "ju***@dominio.co". */
+const maskEmail = (e: string) => {
+  const [u = "", d = ""] = e.split("@");
+  return `${u.slice(0, 2)}***@${d}`;
+};
+
+/** Aviso a un cliente. Misma política que notifySales: sin Resend solo se registra en consola (destinatario enmascarado y asunto, sin cuerpo). */
 export async function notifyCustomer(to: string, subject: string, text: string) {
   const key = process.env.RESEND_API_KEY;
-  if (!key) {
-    console.log(`[notificación a cliente] ${subject}`);
-    return;
-  }
+  console.log(`[notificación a cliente] ${maskEmail(to)} · ${subject}`);
+  if (!key) return;
   try {
-    await fetch("https://api.resend.com/emails", {
+    const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
       body: JSON.stringify({ from: process.env.MAIL_FROM ?? `DIGIBOX <no-reply@${new URL(process.env.SITE_URL ?? "http://localhost:3000").hostname}>`, to: [to], subject, text }),
+      signal: AbortSignal.timeout(8000),
     });
+    if (!res.ok) console.error(`No se pudo enviar el correo (HTTP ${res.status})`);
   } catch (e) {
     console.error("No se pudo enviar el correo", e);
   }

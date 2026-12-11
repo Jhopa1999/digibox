@@ -29,8 +29,10 @@ Cambiar estas contraseñas antes de publicar. Cada usuario del panel puede cambi
 |---|---|
 | `/cuenta` | Clientes: registro, ingreso, perfil, direcciones, facturación y seguridad. Un cliente nuevo queda en revisión hasta que el equipo lo aprueba. |
 | `/checkout` | Clientes aprobados: elegir dirección y pagar con Wompi (requiere envío fijo mayor que 0 en ajustes). |
-| `/cuenta/pedidos` | Clientes: historial de pedidos y estado del pago. |
-| `/admin/pedidos` | Pedidos y pagos (administrador y comercial). |
+| `/cuenta/pedidos` | Clientes: historial de pedidos, estado de fabricación y de pago. |
+| `/cuenta/pedidos/[número]` | Clientes: línea de tiempo del pedido, mensajes del equipo y botón «Pagar con Wompi» si está pendiente. |
+| `/admin/pedidos` | Pedidos y pagos, con filtro por estado (administrador y comercial). El administrador puede cancelar pedidos sin pago con más de N días. |
+| `/admin/pedidos/[id]` | Cambiar estado de fabricación, notas y mensajes, cancelar, marcar pago fuera de línea y consultar el estado en Wompi. |
 | `/api/pagos/wompi` | Webhook de eventos de Wompi (público, protegido por firma). |
 | `/admin/clientes` | Aprobar, rechazar o suspender clientes (administrador y comercial). |
 | `/admin/ajustes` | Valor de envío fijo (solo administrador). |
@@ -47,10 +49,15 @@ NODE_PATH=<ruta con playwright>/node_modules node scripts/tests/clientes.mjs   #
 node scripts/tests/no-guias.mjs                                                # el sitio público no revela guías
 NODE_PATH=<ruta con playwright>/node_modules node scripts/tests/precios.mjs    # precios solo para aprobados, caché y edición en el panel
 npx tsx scripts/tests/precios-calculo.ts                                       # lógica pura de precios (sin servidor)
+npx tsx scripts/tests/pedidos-estados.ts                                       # máquina de estados de pedidos (sin servidor)
 npx tsx scripts/tests/wompi-firma.ts                                           # firmas de Wompi con vectores públicos (sin servidor)
 NODE_PATH=<ruta con playwright>/node_modules node --env-file=.env scripts/tests/pagos.mjs           # checkout y webhook (eventos simulados)
 NODE_PATH=<ruta con playwright>/node_modules node --env-file=.env scripts/tests/wompi-sandbox.mjs   # transacciones reales en el sandbox de Wompi
+NODE_PATH=<ruta con playwright>/node_modules node --env-file=.env scripts/tests/pedidos.mjs          # estados, historial, cancelación y avisos
+NODE_PATH=<ruta con playwright>/node_modules node --env-file=.env scripts/tests/pedidos-cotizacion.mjs   # cotización a pedido, pago en línea y fuera de línea
+NODE_PATH=<ruta con playwright>/node_modules node --env-file=.env scripts/tests/pedidos-reconciliacion.mjs  # reconciliación con Wompi y expiración
 ```
+Las pruebas de pedidos usan una API de Wompi simulada (`WOMPI_TEST_API_BASE`, ver `docs/FASE-2.md`).
 Para las pruebas de pagos, el servidor se inicia con las mismas variables: `node --env-file=.env node_modules/.bin/next start`.
 Las pruebas que modifican datos (`panel`, `precios`) los restauran al terminar; reinicia con `npm run db:reset` antes de una corrida completa.
 
@@ -69,8 +76,8 @@ Teléfono, correo, dirección, horario y WhatsApp son opcionales y se definen co
 prisma/            esquema de datos, datos de demostración
 src/app/(public)   sitio público: inicio, catálogo, ficha, materiales, proceso, contacto, cotizar, cuenta
 src/app/admin      panel: login, resumen, cotizaciones, clientes, productos, categorías, materiales, guías, inicio, ajustes
-src/modules        lógica de dominio (catálogo, cotizaciones, acciones del panel)
-src/lib            base de datos, autenticación, imágenes, formato, utilidades
+src/modules        lógica de dominio (catálogo, cotizaciones, carrito, checkout, acciones del panel: pedidos y cotizaciones)
+src/lib            base de datos, autenticación, imágenes, formato, utilidades, estados de pedido (order-status), avisos de pedido (order-mail), eventos de pago
 src/components     componentes del sitio y del panel
 storage/           archivos subidos (imágenes optimizadas y adjuntos de cotizaciones)
 brand/             kit de marca DIGIBOX v1 (fuente de logos, tokens y activos web)

@@ -223,6 +223,7 @@ model QuoteRequest {
   attachments QuoteAttachment[]
   notes       QuoteNote[]
   history     QuoteStatusLog[]
+  order       Order?
 }
 
 model QuoteItem {
@@ -395,6 +396,20 @@ model Order {
   paidAt    DateTime?
   items     OrderItem[]
   payments  Payment[]
+
+  // Etapa 5: método de pago, origen, despacho, cancelación e historial
+  paymentMethod String?
+  source        String        @default("TIENDA") // TIENDA | COTIZACION
+  quoteId       String?       @unique
+  quote         QuoteRequest? @relation(fields: [quoteId], references: [id], onDelete: SetNull)
+  carrier       String        @default("")
+  trackingNumber String       @default("")
+  shippedAt     DateTime?
+  deliveredAt   DateTime?
+  cancelledAt   DateTime?
+  cancelReason  String        @default("")
+  refundRequired Boolean      @default(false)
+  history       OrderStatusLog[]
   @@index([customerId])
 }
 
@@ -411,6 +426,23 @@ model OrderItem {
   quantity     Int
   unitPrice    Int
   lineTotal    Int
+  notes        String @default("")
+}
+
+/// Historial del pedido. kind: ESTADO | NOTA (interna) | MENSAJE (visible al cliente). userId null = sistema.
+model OrderStatusLog {
+  id              String   @id @default(cuid())
+  orderId         String
+  order           Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  kind            String
+  fromStatus      String?
+  toStatus        String?
+  note            String   @default("")
+  customerVisible Boolean  @default(false)
+  userId          String?
+  userName        String   @default("")
+  createdAt       DateTime @default(now())
+  @@index([orderId])
 }
 
 model Payment {
