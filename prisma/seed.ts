@@ -19,6 +19,7 @@ async function main() {
   console.log("Limpiando…");
   await db.quoteStatusLog.deleteMany(); await db.quoteNote.deleteMany(); await db.quoteAttachment.deleteMany();
   await db.quoteItem.deleteMany(); await db.quoteRequest.deleteMany();
+  await db.payment.deleteMany(); await db.orderItem.deleteMany(); await db.order.deleteMany();
   await db.address.deleteMany(); await db.customer.deleteMany(); await db.setting.deleteMany();
   await db.priceTier.deleteMany();
   await db.productDie.deleteMany(); await db.productMaterial.deleteMany();

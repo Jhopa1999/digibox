@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { startTransition, useActionState } from "react";
+import { startTransition, useActionState, useEffect } from "react";
 import { changeCustomerPassword, loginCustomer, registerCustomer, saveAddress, updateBilling, updateProfile, type CState } from "@/modules/customers";
 
 const init: CState = { ok: false };
@@ -141,8 +141,10 @@ export function PasswordForm() {
 }
 
 type Addr = { id: string; label: string; contactName: string; phone: string; department: string; city: string; line1: string; line2: string; notes: string; isDefault: boolean };
-export function AddressForm({ a }: { a?: Addr }) {
+export function AddressForm({ a, onSaved }: { a?: Addr; onSaved?: () => void }) {
   const { s, pending, onSubmit } = useForm(saveAddress);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (s.ok) onSaved?.(); }, [s]);
   const p = a?.id ?? "new";
   return (
     <form onSubmit={onSubmit} className="space-y-4" noValidate>

@@ -97,6 +97,7 @@ model Product {
   dies        ProductDie[]
   quoteItems  QuoteItem[]
   priceTiers  PriceTier[]
+  cartItems   CartItem[]
 }
 
 model ProductImage {
@@ -128,6 +129,7 @@ model Material {
   products    ProductMaterial[]
   quoteItems  QuoteItem[]
   priceTiers  PriceTier[]
+  cartItems   CartItem[]
 }
 
 model MaterialImage {
@@ -300,6 +302,8 @@ model Customer {
 
   addresses Address[]
   quotes    QuoteRequest[]
+  cart      Cart?
+  orders    Order[]
 }
 
 model Address {
@@ -322,4 +326,106 @@ model Address {
 model Setting {
   key   String @id
   value String
+}
+
+// ───────── Carrito (Fase 2, etapa 3): solo clientes APROBADOS ─────────
+// No guarda precios: se recalculan siempre en servidor desde PriceTier.
+// La etapa 4 creará Order/OrderItem (con precio congelado) a partir de estas líneas.
+model Cart {
+  id         String   @id @default(cuid())
+  customerId String   @unique
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  items      CartItem[]
+}
+
+model CartItem {
+  id         String   @id @default(cuid())
+  cartId     String
+  cart       Cart     @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  productId  String
+  product    Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  materialId String
+  material   Material @relation(fields: [materialId], references: [id], onDelete: Cascade)
+  gauge      String   @default("") // "" = producto sin calibre
+  quantity   Int
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  @@unique([cartId, productId, materialId, gauge])
+}
+
+// ───────── Pedidos y pagos (Fase 2, etapa 4): Wompi ─────────
+// Todo valor es COP entero con IVA 19 % incluido. Las líneas se congelan al crear el pedido.
+// Customer -> Order es Restrict: un cliente con pedidos no se puede borrar.
+model Order {
+  id            String   @id @default(cuid())
+  number        String   @unique // PED-AAAA-NNNN
+  customerId    String
+  customer      Customer @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  status        String   @default("PENDIENTE_PAGO") // la etapa 5 agrega CONFIRMADO, EN_PRODUCCION, etc.
+  paymentStatus String   @default("PENDIENTE") // PENDIENTE | PAGADO
+  subtotal      Int
+  shipping      Int
+  total         Int
+  contentHash   String   @default("") // lineas + direccion + total: evita pedidos duplicados por doble clic
+
+  // Facturación congelada
+  billingName    String
+  billingNit     String
+  billingDv      String @default("")
+  billingEmail   String
+  billingAddress String @default("")
+  billingCity    String @default("")
+  billingDept    String @default("")
+  contactName    String
+  contactPhone   String
+
+  // Entrega congelada (copia, sin FK)
+  shipLabel       String @default("")
+  shipContactName String
+  shipPhone       String
+  shipDepartment  String
+  shipCity        String
+  shipLine1       String
+  shipLine2       String @default("")
+  shipNotes       String @default("")
+
+  createdAt DateTime  @default(now())
+  paidAt    DateTime?
+  items     OrderItem[]
+  payments  Payment[]
+  @@index([customerId])
+}
+
+model OrderItem {
+  id           String @id @default(cuid())
+  orderId      String
+  order        Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId    String? // referencia informativa, sin FK: el pedido no depende del catálogo
+  materialId   String  @default("") // informativo, sin FK; sirve para vaciar del carrito solo las líneas pagadas
+  productName  String
+  productCode  String @default("")
+  materialName String
+  gauge        String @default("")
+  quantity     Int
+  unitPrice    Int
+  lineTotal    Int
+}
+
+model Payment {
+  id                    String   @id @default(cuid())
+  orderId               String
+  order                 Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  provider              String   @default("WOMPI")
+  reference             String   @unique
+  amountInCents         BigInt // centavos: Int de 32 bits desborda en PostgreSQL desde COP 21.474.836
+  currency              String   @default("COP")
+  status                String   @default("PENDING") // PENDING | APPROVED | DECLINED | VOIDED | ERROR
+  providerTransactionId String?
+  rawPayload            String   @default("")
+  lastEventChecksum     String?
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+  @@index([orderId])
 }
