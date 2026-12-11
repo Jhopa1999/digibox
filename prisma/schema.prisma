@@ -223,7 +223,8 @@ model QuoteRequest {
   attachments QuoteAttachment[]
   notes       QuoteNote[]
   history     QuoteStatusLog[]
-  order       Order?
+  convertedAt DateTime? // se marca de forma atómica al crear el pedido: garantiza un solo pedido por cotización
+  orders      Order[]
 }
 
 model QuoteItem {
@@ -400,7 +401,7 @@ model Order {
   // Etapa 5: método de pago, origen, despacho, cancelación e historial
   paymentMethod String?
   source        String        @default("TIENDA") // TIENDA | COTIZACION
-  quoteId       String?       @unique
+  quoteId       String?
   quote         QuoteRequest? @relation(fields: [quoteId], references: [id], onDelete: SetNull)
   carrier       String        @default("")
   trackingNumber String       @default("")
@@ -411,6 +412,7 @@ model Order {
   refundRequired Boolean      @default(false)
   history       OrderStatusLog[]
   @@index([customerId])
+  @@index([quoteId])
 }
 
 model OrderItem {

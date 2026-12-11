@@ -59,12 +59,14 @@ export async function linkQuoteCustomer(quoteId: string, fd: FormData): Promise<
 
 /**
  * Convierte una cotización APROBADA con cliente APROBADO en un pedido PENDIENTE_PAGO. Precios y totales se calculan aquí:
- * el navegador solo manda precios unitarios, envío y dirección. Una cotización genera un solo pedido (quoteId único).
+ * el navegador solo manda precios unitarios, envío y dirección. Una cotización genera un solo pedido (se marca convertedAt con una actualización condicional dentro de la transacción).
  * Nunca copia ni consulta guías o troqueles.
  */
+class AlreadyConverted extends Error {}
+
 export async function createOrderFromQuote(quoteId: string, fd: FormData): Promise<QuoteActionResult> {
   const u = await requireUser();
-  const existingOf = () => db.order.findUnique({ where: { quoteId }, select: { id: true, number: true } });
+  const existingOf = () => db.order.findFirst({ where: { quoteId }, orderBy: { createdAt: "asc" }, select: { id: true, number: true } });
   const done = (o: { id: string; number: string }, existing: boolean): QuoteActionResult => {
     revalidatePath(`/admin/cotizaciones/${quoteId}`);
     revalidatePath("/admin/pedidos");
@@ -106,6 +108,9 @@ export async function createOrderFromQuote(quoteId: string, fd: FormData): Promi
   for (let attempt = 0; attempt < 5 && !created; attempt++) {
     try {
       created = await db.$transaction(async (tx) => {
+        // Compare-and-set: solo un envío logra pasar convertedAt de null a fecha; el otro espera el bloqueo de fila y recibe count 0.
+        const claim = await tx.quoteRequest.updateMany({ where: { id: quoteId, convertedAt: null }, data: { convertedAt: new Date() } });
+        if (claim.count === 0) throw new AlreadyConverted();
         const number = await nextOrderNumber(tx);
         const o = await tx.order.create({
           data: {
@@ -123,10 +128,14 @@ export async function createOrderFromQuote(quoteId: string, fd: FormData): Promi
         return o;
       });
     } catch (e) {
+      if (e instanceof AlreadyConverted) {
+        // Otro envío creó antes el pedido de esta cotización: se devuelve ese.
+        const other = await existingOf();
+        if (other) return done(other, true);
+        return { error: "Esta cotización ya fue convertida en un pedido." };
+      }
+      // Si chocó el número del pedido (P2002), la transacción se revirtió y se reintenta.
       if ((e as { code?: string })?.code !== "P2002") throw e;
-      // Otro envío creó antes el pedido de esta cotización: se devuelve ese. Si no, chocó el número y se reintenta.
-      const other = await existingOf();
-      if (other) return done(other, true);
     }
   }
   if (!created) return { error: "No se pudo crear el pedido, intenta de nuevo." };
