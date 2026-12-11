@@ -20,3 +20,7 @@ export const ORDER_STATUS_OPTIONS = Object.entries(ORDER_STATUS).map(([value, m]
 
 const PAYMENT_ATTEMPT: Record<string, string> = { PENDING: "En proceso", APPROVED: "Aprobado", DECLINED: "Rechazado", VOIDED: "Anulado", ERROR: "Con error" };
 export const paymentAttemptLabel = (v: string) => PAYMENT_ATTEMPT[v] ?? v;
+
+const PAYMENT_METHOD: Record<string, string> = { WOMPI: "Wompi", TRANSFERENCIA: "Transferencia" };
+/** Método con el que se pagó el pedido; vacío si aún no hay pago. */
+export const paymentMethodLabel = (v: string | null | undefined) => (v ? PAYMENT_METHOD[v] ?? v : "");

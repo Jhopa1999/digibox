@@ -1,6 +1,6 @@
 "use client";
 import { useActionState } from "react";
-import { addOrderNote, cancelOrder, changeOrderStatus, type OrderActionResult } from "@/modules/admin/orders";
+import { addOrderNote, cancelOrder, changeOrderStatus, markPaidOffline, type OrderActionResult } from "@/modules/admin/orders";
 
 type Act = (id: string, fd: FormData) => Promise<OrderActionResult>;
 
@@ -65,6 +65,24 @@ export function CancelForm({ id, paid }: { id: string; paid: boolean }) {
       </div>
       <button className="btn btn-danger btn-sm" disabled={pending}>{pending ? "Cancelando..." : "Cancelar pedido"}</button>
       <Result r={r} okText="Pedido cancelado." />
+    </form>
+  );
+}
+
+export function OfflinePayForm({ id }: { id: string }) {
+  const [r, act, pending] = useOrderForm(markPaidOffline, id);
+  return (
+    <form action={act} className="space-y-3">
+      <div>
+        <label className="label" htmlFor="offline-ref">Referencia o comprobante *</label>
+        <input id="offline-ref" name="reference" maxLength={80} required className="field" />
+      </div>
+      <div>
+        <label className="label" htmlFor="offline-note">Nota (opcional, interna)</label>
+        <textarea id="offline-note" name="note" rows={2} maxLength={500} className="field" />
+      </div>
+      <button className="btn btn-primary btn-sm" disabled={pending}>{pending ? "Guardando..." : "Marcar como pagado"}</button>
+      <Result r={r} okText="Pago registrado." />
     </form>
   );
 }

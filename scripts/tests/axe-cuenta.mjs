@@ -42,6 +42,23 @@ const demoCancelled = await db.order.create({
   },
 });
 
+// Pedido pendiente de pago nacido de una cotizacion (cuenta: boton de pago; panel: pago fuera de linea) y cotizacion aprobada (tarjeta de conversion).
+const prodQ = await db.product.findFirst({ where: { active: true }, include: { materials: true } });
+const addrQ = await db.address.findFirst({ where: { customerId: cust.id } }) ?? await db.address.create({ data: { customerId: cust.id, label: "Axe", contactName: "Recibe", phone: "3000000000", department: "Antioquia", city: "Medellín", line1: "Calle 1 # 2-3", line2: "", notes: "", isDefault: false } });
+const quoteLinked = await db.quoteRequest.create({
+  data: { number: 9_999_002, status: "APROBADA", name: "Laura", phone: "3001112233", email: "compras@aprobado.example", customerId: cust.id, items: { create: [{ productId: prodQ.id, productName: prodQ.name, materialId: prodQ.materials[0].materialId, quantity: 1000, customSize: "Medidas 9 x 9 x 4 cm" }] } },
+});
+const quoteFree = await db.quoteRequest.create({ data: { number: 9_999_003, status: "APROBADA", name: "Sin cliente", phone: "3001112233", email: "sin@cliente.example" } });
+const demoQ = await db.order.create({
+  data: {
+    number: "PED-0000-0003", customerId: cust.id, source: "COTIZACION", subtotal: 150000, shipping: 10000, total: 160000, contentHash: "axe-demo-3", status: "PENDIENTE_PAGO",
+    billingName: "Empaques Aprobados S.A.S.", billingNit: "900123456", billingDv: "8", billingEmail: "facturas@aprobado.example", billingAddress: "Calle 10 # 20-30", billingCity: "Medellín", billingDept: "Antioquia",
+    contactName: "Laura Gómez", contactPhone: "3001112233", shipLabel: "Bodega", shipContactName: "Recibe", shipPhone: "3000000000", shipDepartment: "Antioquia", shipCity: "Medellín", shipLine1: "Calle 1 # 2-3", shipLine2: "", shipNotes: "",
+    items: { create: [{ productName: "Caja de cotización", productCode: "DEMO", materialName: "Cartulina", quantity: 1000, unitPrice: 150, lineTotal: 150000, notes: "Medidas 9 x 9 x 4 cm" }] },
+    history: { create: [{ kind: "ESTADO", toStatus: "PENDIENTE_PAGO", note: "Pedido creado desde la cotización", customerVisible: true, userName: "Equipo" }] },
+  },
+});
+
 async function scan(page, u) {
   await page.goto(B + u, { waitUntil: "networkidle" });
   await page.evaluate(axeSrc);
@@ -71,6 +88,7 @@ for (const w of [1440, 375]) {
   await scan(pg, "/cuenta/pedidos");
   await scan(pg, "/cuenta/pedidos/PED-0000-0001");
   await scan(pg, "/cuenta/pedidos/PED-0000-0002");
+  await scan(pg, "/cuenta/pedidos/PED-0000-0003");
   await scan(pg, "/pago/resultado?ref=PED-0000-0001-axe");
   await pg.goto(B + "/carrito");
   await pg.getByRole("button", { name: /^Quitar/ }).first().click();
@@ -90,9 +108,13 @@ for (const w of [1440, 375]) {
   await scan(ad, new URL(ad.url()).pathname);
   await scan(ad, `/admin/pedidos/${demo.id}`);
   await scan(ad, `/admin/pedidos/${demoCancelled.id}`);
+  await scan(ad, `/admin/pedidos/${demoQ.id}`);
+  await scan(ad, `/admin/cotizaciones/${quoteLinked.id}`);
+  await scan(ad, `/admin/cotizaciones/${quoteFree.id}`);
   await scan(ad, "/admin/pedidos?estado=LISTO&pago=PAGADO");
 }
-await db.order.deleteMany({ where: { id: { in: [demo.id, demoCancelled.id] } } });
+await db.order.deleteMany({ where: { id: { in: [demo.id, demoCancelled.id, demoQ.id] } } });
+await db.quoteRequest.deleteMany({ where: { id: { in: [quoteLinked.id, quoteFree.id] } } });
 if (shipBefore) await db.setting.update({ where: { key: "shippingFlatCop" }, data: { value: shipBefore.value } });
 await db.$disconnect();
 await browser.close();

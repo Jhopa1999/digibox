@@ -68,6 +68,23 @@ try {
       history: { create: [{ kind: "ESTADO", fromStatus: "LISTO", toStatus: "DESPACHADO", customerVisible: true }, { kind: "NOTA", note: "NOTA-INTERNA-SECRETA troquel GU-0001", customerVisible: false, userId: "u-secreto", userName: "Interno" }] },
     },
   });
+  // Pedido nacido de una cotizacion con guia asignada y "guia nueva": el cliente no debe ver nada de eso (pendiente de pago, con boton de pago).
+  const die = await db.die.findFirst({ orderBy: { code: "asc" } });
+  const quote = await db.quoteRequest.create({
+    data: {
+      number: 9_999_001, status: "APROBADA", name: "Laura", phone: "3001112233", email: "compras@aprobado.example", customerId: cust.id,
+      items: { create: [{ productId: prod.id, productName: "Caja de cotizacion", materialId: prod.materials[0].materialId, quantity: 1000, customSize: "Medidas 9 x 9 x 4 cm", dieId: die.id, needsNewDie: true }] },
+    },
+  });
+  const demoQ = await db.order.create({
+    data: {
+      number: "PED-0000-0078", customerId: cust.id, source: "COTIZACION", quoteId: quote.id, status: "PENDIENTE_PAGO", subtotal: 150000, shipping: 10000, total: 160000, contentHash: "no-guias-cot",
+      billingName: "Empaques Aprobados S.A.S.", billingNit: "900123456", billingEmail: "facturas@aprobado.example",
+      contactName: "Laura", contactPhone: "3001112233", shipContactName: "Recibe", shipPhone: "3000000000", shipDepartment: "Antioquia", shipCity: "Medellín", shipLine1: "Calle 1 # 2-3",
+      items: { create: [{ productName: "Caja de cotizacion", productCode: prod.code, materialName: "Cartulina", quantity: 1000, unitPrice: 150, lineTotal: 150000, notes: "Medidas 9 x 9 x 4 cm" }] },
+      history: { create: [{ kind: "ESTADO", toStatus: "PENDIENTE_PAGO", note: "Pedido creado desde la cotización #9999001", customerVisible: true, userName: "Interno" }] },
+    },
+  });
   const browser = await chromium.launch();
   const pg = await browser.newPage();
   await pg.goto(BASE + "/cuenta/ingresar");
@@ -75,11 +92,16 @@ try {
   await pg.getByLabel("Contraseña *").fill("Cliente2026!!");
   await pg.getByRole("button", { name: "Ingresar" }).click();
   await pg.waitForURL(BASE + "/cuenta");
-  for (const p of ["/checkout", "/pago/resultado", "/cuenta/pedidos", "/carrito", `/cuenta/pedidos/${demo.number}`]) {
+  for (const p of ["/checkout", "/pago/resultado", "/cuenta/pedidos", "/carrito", `/cuenta/pedidos/${demo.number}`, `/cuenta/pedidos/${demoQ.number}`]) {
     await pg.goto(BASE + p, { waitUntil: "networkidle" });
     const html = scrub(p, await pg.content());
     authPaths++;
     for (const f of forbidden) if (f.re.test(html)) { console.error(`FALLA ${p} (cliente): contiene ${f.label}`); fails++; }
+    if (p.includes(demoQ.number)) {
+      const rsc = scrub(p, await (await pg.context().request.get(BASE + p, { headers: { RSC: "1" } })).text());
+      for (const re of [new RegExp(die.code, "i"), new RegExp(die.name.slice(0, 12), "i"), /Interno/, /dieId/, /needsNewDie/]) if (re.test(html) || re.test(rsc)) { console.error(`FALLA pedido de cotizacion: filtra ${re}`); fails++; }
+      if (!html.includes("Pagar con Wompi") || !html.includes("Medidas 9 x 9 x 4 cm")) { console.error("FALLA pedido de cotizacion: falta boton de pago o medidas"); fails++; }
+    }
     if (p.includes(demo.number)) {
       if (!html.includes("TR-777")) { console.error("FALLA detalle: no muestra la guia de transporte"); fails++; }
       // El payload RSC tambien: se pide la ruta con la cabecera RSC desde el contexto autenticado.
@@ -89,7 +111,8 @@ try {
       }
     }
   }
-  await db.order.delete({ where: { id: demo.id } });
+  for (const o of [demo, demoQ]) await db.order.delete({ where: { id: o.id } });
+  await db.quoteRequest.delete({ where: { id: quote.id } });
   if (!hadItems) await db.cartItem.deleteMany({ where: { cartId: cart.id } });
   await browser.close();
   await db.$disconnect();

@@ -3,9 +3,9 @@ import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { Card, PageHead } from "@/components/admin/ui";
 import { cop, dateCO, num } from "@/lib/format";
-import { orderStatusLabel, orderStatusTone, paymentAttemptLabel, paymentStatusMeta } from "@/lib/order-labels";
+import { orderStatusLabel, orderStatusTone, paymentAttemptLabel, paymentMethodLabel, paymentStatusMeta } from "@/lib/order-labels";
 import { canCancel, nextStatuses } from "@/lib/order-status";
-import { CancelForm, NoteForm, StatusForm } from "./forms";
+import { CancelForm, NoteForm, OfflinePayForm, StatusForm } from "./forms";
 
 export const metadata = { title: "Pedido" };
 export const dynamic = "force-dynamic";
@@ -32,6 +32,8 @@ export default async function PedidoAdmin({ params }: { params: Promise<{ id: st
       <PageHead title={`Pedido ${o.number}`} back={{ href: "/admin/pedidos", label: "Pedidos" }} />
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <span className={`tag ${pay.tone}`}>{pay.label}</span>
+        {o.paymentMethod && <span className="tag ring-1 ring-line">Pago: {paymentMethodLabel(o.paymentMethod)}</span>}
+        {o.source === "COTIZACION" && <span className="tag ring-1 ring-line">Desde cotización</span>}
         <span className={`tag ${orderStatusTone(o.status)}`}>{orderStatusLabel(o.status)}</span>
         <span className="text-muted">Creado {dateCO(o.createdAt)}{o.paidAt ? ` · Pagado ${dateCO(o.paidAt)}` : ""}</span>
       </div>
@@ -78,14 +80,15 @@ export default async function PedidoAdmin({ params }: { params: Promise<{ id: st
               </ol>
             )}
           </Card>
+          {o.status === "PENDIENTE_PAGO" && !paid && <Card title="Registrar pago fuera de línea" hint="Para transferencias u otros pagos recibidos sin Wompi. El pedido pasa a Confirmado."><OfflinePayForm id={o.id} /></Card>}
           {canCancel(o.status) && <Card title="Cancelar pedido"><CancelForm id={o.id} paid={paid} /></Card>}
           <Card title="Pagos">
             <ul className="space-y-3 text-sm">
               {o.payments.map((p) => (
                 <li key={p.id} className="rounded-xl bg-paper p-3">
-                  <p className="font-medium">{paymentAttemptLabel(p.status)} · {cop(Number(p.amountInCents) / 100)}</p>
+                  <p className="font-medium">{p.provider === "MANUAL" ? "Transferencia · " : ""}{paymentAttemptLabel(p.status)} · {cop(Number(p.amountInCents) / 100)}</p>
                   <p className="break-all text-xs text-muted">Referencia {p.reference}{p.providerTransactionId ? ` · Transacción ${p.providerTransactionId}` : ""} · {dateCO(p.updatedAt)}</p>
-                  {p.rawPayload && <p className="mt-1 text-xs text-muted">Último evento: {summarize(p.rawPayload) || "recibido"}</p>}
+                  {p.rawPayload && p.provider !== "MANUAL" && <p className="mt-1 text-xs text-muted">Último evento: {summarize(p.rawPayload) || "recibido"}</p>}
                 </li>
               ))}
             </ul>

@@ -131,20 +131,64 @@ export async function startPayment(input: { addressId: string }): Promise<StartP
   }
   if (!reference) throw new OrderRaceError("No se pudo crear el pedido");
 
-  const amountInCents = total * 100;
+  return { ok: true, orderNumber, checkout: buildCheckoutParams(cfg, reference, total * 100) };
+}
+
+/** Parámetros del Web Checkout de Wompi. La integridad se firma con el monto recibido, que siempre sale de la BD. */
+function buildCheckoutParams(cfg: ReturnType<typeof wompiConfig>, reference: string, amountInCents: number): CheckoutParams {
   return {
-    ok: true,
-    orderNumber,
-    checkout: {
-      url: WOMPI_CHECKOUT_URL,
-      fields: {
-        "public-key": cfg.publicKey,
-        currency: "COP",
-        "amount-in-cents": String(amountInCents),
-        reference,
-        "signature:integrity": integritySignature(reference, amountInCents, "COP", cfg.integritySecret),
-        "redirect-url": `${SITE.url.replace(/\/$/, "")}/pago/resultado`,
-      },
+    url: WOMPI_CHECKOUT_URL,
+    fields: {
+      "public-key": cfg.publicKey,
+      currency: "COP",
+      "amount-in-cents": String(amountInCents),
+      reference,
+      "signature:integrity": integritySignature(reference, amountInCents, "COP", cfg.integritySecret),
+      "redirect-url": `${SITE.url.replace(/\/$/, "")}/pago/resultado`,
     },
   };
+}
+
+/**
+ * Paga un pedido existente (p. ej. nacido de una cotización). Solo el dueño, solo PENDIENTE_PAGO sin pagar.
+ * El monto sale de Order.total en la BD; el navegador solo manda el número de pedido.
+ */
+export async function payOrder(number: string): Promise<StartPaymentResult> {
+  const customer = await getApprovedCustomer();
+  if (!customer) return { ok: false, error: "Solo los clientes aprobados pueden pagar en línea." };
+  const n = z.string().trim().min(1).max(40).safeParse(number);
+  if (!n.success) return { ok: false, error: "No encontramos el pedido." };
+  const order = await db.order.findFirst({ where: { number: n.data, customerId: customer.id }, select: { id: true, number: true, total: true, status: true, paymentStatus: true } });
+  if (!order) return { ok: false, error: "No encontramos el pedido." };
+  if (order.status !== "PENDIENTE_PAGO" || order.paymentStatus !== "PENDIENTE") return { ok: false, error: "Este pedido ya no está pendiente de pago." };
+  if (!Number.isInteger(order.total) || order.total <= 0) return { ok: false, error: "El pedido no tiene un total válido." };
+
+  let cfg;
+  try { cfg = wompiConfig(); } catch (e) {
+    console.error(e instanceof Error ? e.message : e);
+    return { ok: false, error: "El pago en línea no está disponible por ahora. Escríbenos y te ayudamos." };
+  }
+  const amountInCents = order.total * 100;
+  let reference = "";
+  for (let attempt = 0; attempt < 5 && !reference; attempt++) {
+    try {
+      reference = await db.$transaction(async (tx) => {
+        // Misma serialización por cliente que startPayment: dos clics simultáneos comparten el pago PENDING.
+        await tx.customer.update({ where: { id: customer.id }, data: { email: customer.email } });
+        const cur = await tx.order.findFirst({ where: { id: order.id, status: "PENDIENTE_PAGO", paymentStatus: "PENDIENTE" }, include: { payments: { where: { status: "PENDING", provider: "WOMPI" }, orderBy: { createdAt: "desc" } } } });
+        if (!cur) throw new OrderRaceError("El pedido ya no está pendiente");
+        const pending = cur.payments.find((p) => Number(p.amountInCents) === amountInCents);
+        if (pending) return pending.reference;
+        const ref = `${cur.number}-${randomBytes(4).toString("hex")}`;
+        await tx.payment.create({ data: { orderId: cur.id, reference: ref, amountInCents, currency: "COP" } });
+        return ref;
+      });
+    } catch (e) {
+      if (e instanceof OrderRaceError) return { ok: false, error: "Este pedido ya no está pendiente de pago." };
+      if ((e as { code?: string })?.code === "P2002" && attempt < 4) continue;
+      throw e;
+    }
+  }
+  if (!reference) throw new OrderRaceError("No se pudo crear el pago");
+  return { ok: true, orderNumber: order.number, checkout: buildCheckoutParams(cfg, reference, amountInCents) };
 }

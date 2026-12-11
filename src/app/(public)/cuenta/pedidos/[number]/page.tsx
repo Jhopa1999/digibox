@@ -4,9 +4,10 @@ import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { requireCustomer } from "@/lib/customer-auth";
 import { cop, dateCO, num } from "@/lib/format";
-import { orderStatusLabel, orderStatusTone, paymentStatusMeta } from "@/lib/order-labels";
+import { orderStatusLabel, orderStatusTone, paymentMethodLabel, paymentStatusMeta } from "@/lib/order-labels";
 import { TIMELINE_STEPS } from "@/lib/order-status";
 import { AccountNav } from "../../nav";
+import { PayOrderButton } from "./PayOrderButton";
 
 export const metadata: Metadata = { title: "Pedido" };
 
@@ -16,7 +17,7 @@ export default async function PedidoDetalle({ params }: { params: Promise<{ numb
   const o = await db.order.findFirst({
     where: { number, customerId: c.id },
     select: {
-      number: true, status: true, paymentStatus: true, createdAt: true, paidAt: true, shippedAt: true, deliveredAt: true, cancelledAt: true, cancelReason: true,
+      number: true, status: true, paymentStatus: true, paymentMethod: true, createdAt: true, paidAt: true, shippedAt: true, deliveredAt: true, cancelledAt: true, cancelReason: true,
       carrier: true, trackingNumber: true, subtotal: true, shipping: true, total: true,
       shipContactName: true, shipPhone: true, shipLine1: true, shipLine2: true, shipCity: true, shipDepartment: true, shipNotes: true,
       billingName: true, billingNit: true, billingDv: true, billingEmail: true, billingAddress: true, billingCity: true, billingDept: true,
@@ -37,16 +38,16 @@ export default async function PedidoDetalle({ params }: { params: Promise<{ numb
         {dateCO(o.createdAt)}
         <span className={`tag ${pay.tone}`}>{pay.label}</span>
         <span className={`tag ${orderStatusTone(o.status)}`}>{orderStatusLabel(o.status)}</span>
-        {o.paidAt && <span>Pagado el {dateCO(o.paidAt)}</span>}
+        {o.paidAt && <span>Pagado el {dateCO(o.paidAt)}{o.paymentMethod ? ` con ${paymentMethodLabel(o.paymentMethod)}` : ""}</span>}
       </p>
-      {o.paymentStatus === "PENDIENTE" && o.status === "PENDIENTE_PAGO" && <p className="mt-4"><Link href="/checkout" className="btn btn-primary btn-sm">Ir a pagar</Link></p>}
+      {o.paymentStatus === "PENDIENTE" && o.status === "PENDIENTE_PAGO" && <PayOrderButton number={o.number} />}
 
       <section className="mt-8" aria-labelledby="h-est">
         <h2 id="h-est" className="text-2xl">Estado del pedido</h2>
         {cancelled ? (
           <p className="mt-4 alert alert-error text-sm"><strong>Pedido cancelado</strong>{o.cancelledAt ? ` el ${dateCO(o.cancelledAt)}` : ""}.{o.cancelReason ? ` Motivo: ${o.cancelReason}` : ""}</p>
         ) : o.status === "PENDIENTE_PAGO" ? (
-          <p className="mt-4 text-sm text-muted">Tu pedido empieza a fabricarse cuando recibamos el pago.</p>
+          <p className="mt-4 text-sm text-muted">Pendiente de pago. Tu pedido empieza a fabricarse cuando recibamos el pago.</p>
         ) : (
           <ol className="mt-4 grid gap-2 sm:grid-cols-5" aria-label="Línea de tiempo del pedido">
             {TIMELINE_STEPS.map((st, i) => {
