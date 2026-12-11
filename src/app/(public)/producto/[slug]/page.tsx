@@ -4,10 +4,14 @@ import { notFound } from "next/navigation";
 import { Gallery } from "@/components/site/Gallery";
 import { Photo } from "@/components/Photo";
 import { ProductCard } from "@/components/site/ProductCard";
+import { cardPrice, getPricesForViewer, getViewerPriceState } from "@/modules/pricing";
+import { PriceTable } from "@/components/site/PriceTable";
 import { getProductBySlug, searchProducts } from "@/modules/catalog";
 import { list, specs, tiers } from "@/lib/json";
 import { num } from "@/lib/format";
 import { SITE, waLink } from "@/lib/site";
+
+export const dynamic = "force-dynamic";
 
 type Params = { params: Promise<{ slug: string }> };
 
@@ -28,6 +32,7 @@ export default async function ProductPage({ params }: Params) {
   const p = await getProductBySlug(slug);
   if (!p) notFound();
   const related = (await searchProducts({ category: p.category.slug, take: 5 })).filter((r) => r.id !== p.id).slice(0, 4);
+  const [prices, priceState] = await Promise.all([getPricesForViewer([p.id, ...related.map((r) => r.id)]), getViewerPriceState()]);
   const wa = waLink(`Hola DIGIBOX, quiero cotizar ${p.name} (ref. ${p.code}).`);
   const colors = list(p.colors), gauges = list(p.gauges), tags = list(p.tags), t = tiers(p.qtyTiers);
 
@@ -60,6 +65,25 @@ export default async function ProductPage({ params }: Params) {
               <ul className="mt-3 space-y-1 border-t border-line pt-3 text-sm">
                 {t.map((x) => <li key={x.from} className="flex justify-between"><span>Desde {num(x.from)} {p.unit}</span><span className="text-muted">{x.label}</span></li>)}
               </ul>
+            )}
+          </div>
+
+          <div className="mt-6">
+            {prices ? (
+              <PriceTable
+                unit={p.unit} slug={p.slug}
+                materials={p.materials.filter((m) => m.material.available).map((m) => ({
+                  id: m.material.id, name: m.material.name,
+                  tiers: prices.get(p.id)?.materials.find((x) => x.materialId === m.material.id)?.tiers ?? [],
+                }))}
+              />
+            ) : (
+              <div className="card p-5 text-sm" role="note">
+                <p className="eyebrow">Precios</p>
+                {priceState === "PENDIENTE" ? <p className="mt-2 text-muted">Tu cuenta está en revisión; verás los precios cuando la aprobemos.</p>
+                  : priceState === "RECHAZADO" ? <p className="mt-2 text-muted">Tu cuenta no fue aprobada para ver precios. <Link href="/cotizar" className="font-semibold text-jade underline">Escríbenos</Link> para revisarlo.</p>
+                  : <p className="mt-2 text-muted">Los precios son para clientes aprobados. <Link href="/cuenta/ingresar" className="font-semibold text-jade underline">Ingresa</Link> o <Link href="/cuenta/registro" className="font-semibold text-jade underline">crea tu cuenta</Link>.</p>}
+              </div>
             )}
           </div>
 
@@ -120,7 +144,7 @@ export default async function ProductPage({ params }: Params) {
       {related.length > 0 && (
         <section className="mt-20">
           <h2 className="text-3xl">Productos relacionados</h2>
-          <div className="mt-6 grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">{related.map((r) => <ProductCard key={r.id} p={r} />)}</div>
+          <div className="mt-6 grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">{related.map((r) => <ProductCard key={r.id} p={r} price={cardPrice(prices, r.id)} />)}</div>
         </section>
       )}
 

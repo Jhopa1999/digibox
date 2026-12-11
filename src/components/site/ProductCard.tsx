@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Photo } from "@/components/Photo";
-import { num } from "@/lib/format";
+import { cop, num } from "@/lib/format";
 import { list } from "@/lib/json";
 
 type P = {
@@ -10,7 +10,8 @@ type P = {
   materials: unknown[];
 };
 
-export function ProductCard({ p, priority = false }: { p: P; priority?: boolean }) {
+/** `price` solo lo pasa el servidor a clientes APROBADOS; sin él no se muestra nada de precio. */
+export function ProductCard({ p, priority = false, price }: { p: P; priority?: boolean; price?: { desde: number } | { cotizar: true } }) {
   const first = p.images[0]?.asset;
   const second = p.images[1]?.asset;
   return (
@@ -32,6 +33,9 @@ export function ProductCard({ p, priority = false }: { p: P; priority?: boolean 
           <p className="text-xs font-semibold uppercase tracking-wider text-muted">{p.category.name} · {p.code}</p>
           <h3 className="mt-1 text-lg font-semibold leading-snug transition-colors group-hover:text-jade">{p.name}</h3>
           <p className="mt-1 line-clamp-2 text-sm text-muted">{p.shortDesc}</p>
+          {price && ("desde" in price
+            ? <p className="mt-2 text-sm font-semibold">Desde {cop(price.desde)} c/u <span className="font-normal text-muted">· IVA incluido</span></p>
+            : <p className="mt-2 text-sm font-semibold text-muted">Precio a cotizar</p>)}
         </div>
       </div>
       {list(p.tags).length > 0 && (

@@ -20,6 +20,7 @@ async function main() {
   await db.quoteStatusLog.deleteMany(); await db.quoteNote.deleteMany(); await db.quoteAttachment.deleteMany();
   await db.quoteItem.deleteMany(); await db.quoteRequest.deleteMany();
   await db.address.deleteMany(); await db.customer.deleteMany(); await db.setting.deleteMany();
+  await db.priceTier.deleteMany();
   await db.productDie.deleteMany(); await db.productMaterial.deleteMany();
   await db.productImage.deleteMany(); await db.materialImage.deleteMany(); await db.dieImage.deleteMany();
   await db.product.deleteMany(); await db.die.deleteMany(); await db.material.deleteMany();
@@ -186,6 +187,35 @@ async function main() {
         materials: { create: p.mats.map((m) => ({ materialId: mats[m], minQtyOverride: p.matMin?.[m] ?? null, restriction: m === "polipropileno" ? "Solo en calibres 0.3 y 0.4 mm" : "" })) },
         dies: { create: p.dies.map((d) => ({ dieId: dies[d] })) },
       },
+    });
+  }
+
+  // Precios demo: COP enteros, IVA 19 % incluido, decrecientes con la cantidad. La primera escala es el mínimo
+  // del producto (o del material). Sin precio a propósito: OT-002 (producto completo), SB-001 con papel couché y BL-001 con kraft.
+  const priced: { slug: string; mat: string; gauge?: string; base: number }[] = [
+    { slug: "caja-plegadiza-fondo-automatico", mat: "cartulina-sbs", base: 1850 },
+    { slug: "caja-plegadiza-fondo-automatico", mat: "cartulina-sbs", gauge: "350 g", base: 2100 },
+    { slug: "caja-plegadiza-fondo-automatico", mat: "kraft", base: 1650 },
+    { slug: "caja-de-envio-ecommerce", mat: "carton-corrugado", base: 2900 },
+    { slug: "caja-de-regalo-con-tapa", mat: "cartulina-sbs", base: 3400 },
+    { slug: "sobre-carta-con-solapa", mat: "cartulina-sbs", base: 780 },
+    { slug: "sobre-carta-con-solapa", mat: "kraft", base: 690 },
+    { slug: "sobre-para-tarjetas", mat: "papel-couche", base: 950 },
+    { slug: "sobre-para-tarjetas", mat: "cartulina-sbs", base: 1100 },
+    { slug: "bolsa-con-asa-mediana", mat: "papel-couche", base: 2300 },
+    { slug: "bandeja-exhibidor", mat: "carton-corrugado", base: 1900 },
+    { slug: "bandeja-exhibidor", mat: "cartulina-sbs", base: 1700 },
+  ];
+  for (const d of priced) {
+    const def = P.find((x) => x.slug === d.slug)!;
+    const first = def.matMin?.[d.mat] ?? def.min;
+    const steps: [number, number][] = [[1, 1], [5, 0.93], [10, 0.86]];
+    const productId = (await db.product.findUniqueOrThrow({ where: { slug: d.slug } })).id;
+    await db.priceTier.createMany({
+      data: steps.map(([k, f]) => ({
+        productId, materialId: mats[d.mat], gauge: d.gauge ?? "",
+        fromQty: first * k, unitPrice: Math.round((d.base * f) / 10) * 10,
+      })),
     });
   }
 

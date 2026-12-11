@@ -23,6 +23,7 @@ QuoteRequest 1─N QuoteItem ─► Product, Material, Die
              1─N QuoteAttachment, QuoteNote, QuoteStatusLog
 User (ADMIN | COMERCIAL)
 Customer 1─N Address, 1─N QuoteRequest   (clientes del sitio, separados de User)
+Product, Material 1─N PriceTier   (escalas de precio por producto, material y calibre)
 Setting (clave/valor, p. ej. shippingFlatCop)
 HomeImage (slot 0..2) ─N─1 MediaAsset   (fotos del encabezado del inicio)
 ```
@@ -34,6 +35,7 @@ Decisiones clave:
 - **Historial de estados** en `QuoteStatusLog` para trazabilidad.
 - **Clientes.** `Customer` guarda razón social, NIT, estado de aprobación y datos de facturación; `Address` las direcciones de entrega; `Setting` los valores editables como el envío fijo (`shippingFlatCop`); `HomeImage` las tres fotos del inicio, con respaldo en productos destacados si falta alguna.
 - **Dos sesiones separadas.** El equipo usa la cookie `digibox_session` y los clientes `digibox_customer` (JWT con audiencia `customer`, mismo `AUTH_SECRET`). `getSession()` del panel rechaza cualquier token con audiencia, así que una sesión de cliente nunca abre `/admin`. Al cambiar la contraseña de un usuario interno se guarda `User.passwordChangedAt` y se invalidan las demás sesiones emitidas antes. Los clientes funcionan igual: el JWT lleva `iat`, `Customer.passwordChangedAt` revoca sesiones anteriores y `getCustomer()` devuelve null para clientes SUSPENDIDOS (RECHAZADO conserva solo lectura vía `requireWritableCustomer`). En producción `AUTH_SECRET` es obligatorio (`src/lib/secret.ts`). El registro tiene límite por IP y el ingreso por correo+IP, en memoria (no compartido entre instancias).
+- **Precios por volumen.** `PriceTier` (producto, material, calibre, `fromQty`, `unitPrice` COP entero con IVA incluido). Solo se leen con `getPricesForViewer()`, que devuelve `null` si el visitante no es un cliente aprobado, y las páginas públicas son `force-dynamic`. Ver [FASE-2.md](FASE-2.md).
 - **Guías internas.** `Die` y sus costos solo existen en el panel; el sitio público y la cuenta del cliente no los muestran.
 - Listas como colores, calibres, etiquetas y especificaciones se guardan como JSON en texto, compatible con SQLite. En PostgreSQL pueden migrarse a `jsonb` si se necesitan consultas sobre ellas.
 

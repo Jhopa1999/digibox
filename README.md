@@ -41,7 +41,10 @@ Con el servidor en marcha y la base con datos de demostración:
 NODE_PATH=<ruta con playwright>/node_modules node scripts/tests/panel.mjs      # imágenes del inicio y cambio de contraseña
 NODE_PATH=<ruta con playwright>/node_modules node scripts/tests/clientes.mjs   # registro, aprobación y cuenta
 node scripts/tests/no-guias.mjs                                                # el sitio público no revela guías
+NODE_PATH=<ruta con playwright>/node_modules node scripts/tests/precios.mjs    # precios solo para aprobados, caché y edición en el panel
+npx tsx scripts/tests/precios-calculo.ts                                       # lógica pura de precios (sin servidor)
 ```
+Las pruebas que modifican datos (`panel`, `precios`) los restauran al terminar; reinicia con `npm run db:reset` antes de una corrida completa.
 
 ## Marca
 El kit de marca DIGIBOX v1 está en `brand/` (fuente única: `brand/digibox-brand-v1/`). Los activos web se copian a `public/` y `src/styles/` con:

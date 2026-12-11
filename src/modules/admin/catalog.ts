@@ -4,7 +4,8 @@ import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { slugify } from "@/lib/format";
-import { parseSpecLines, parseTierLines, splitCsv } from "@/lib/json";
+import { list, parseSpecLines, parseTierLines, splitCsv } from "@/lib/json";
+import { validateTierLines } from "@/lib/pricing";
 import { isImageFile, saveImage } from "@/lib/media";
 import { gcAsset, saveUploads } from "./images";
 
@@ -63,6 +64,40 @@ export async function saveProduct(id: string | null, fd: FormData): Promise<Resu
   } catch (e) { return fail(e); }
   bust();
   redirect(`/admin/productos/${pid}?ok=1`);
+}
+
+/** Escalas de precio por material y calibre. Campos: `tiers|<materialId>|<calibre codificado, vacío = todos>`. */
+export async function savePrices(productId: string, fd: FormData): Promise<Result & { ok?: string }> {
+  await requireUser();
+  const product = await db.product.findUnique({ where: { id: productId }, include: { materials: { include: { material: true } } } });
+  if (!product) return { error: "El producto no existe." };
+  const scopes: { materialId: string; gauge: string; tiers: { fromQty: number; unitPrice: number }[] }[] = [];
+  const seen = new Set<string>();
+  for (const [key, value] of fd.entries()) {
+    if (!key.startsWith("tiers|") || typeof value !== "string") continue;
+    const [, materialId, enc = ""] = key.split("|");
+    let gauge: string;
+    try { gauge = decodeURIComponent(enc); } catch { return { error: "Calibre no válido." }; }
+    const pm = product.materials.find((m) => m.materialId === materialId);
+    if (!pm) return { error: "Uno de los materiales no es compatible con este producto." };
+    const label = gauge ? `${pm.material.name}, calibre ${gauge}` : `${pm.material.name}, todos los calibres`;
+    if (gauge && !list(product.gauges).includes(gauge) && !list(pm.material.gauges).includes(gauge)) return { error: `${label}: el calibre no existe en el producto ni en el material.` };
+    const scopeKey = `${materialId}|${gauge}`;
+    if (seen.has(scopeKey)) return { error: `${label}: aparece repetido en el formulario.` };
+    seen.add(scopeKey);
+    const parsed = validateTierLines(value, label);
+    if (parsed.error) return { error: parsed.error };
+    scopes.push({ materialId, gauge, tiers: parsed.tiers });
+  }
+  try {
+    await db.$transaction(async (tx) => {
+      for (const sc of scopes) await tx.priceTier.deleteMany({ where: { productId, materialId: sc.materialId, gauge: sc.gauge } });
+      const data = scopes.flatMap((sc) => sc.tiers.map((t) => ({ productId, materialId: sc.materialId, gauge: sc.gauge, ...t })));
+      if (data.length) await tx.priceTier.createMany({ data });
+    });
+  } catch (e) { return fail(e); }
+  bust(); revalidatePath("/admin/productos");
+  return { ok: "Precios guardados." };
 }
 
 export async function toggleProduct(id: string) {

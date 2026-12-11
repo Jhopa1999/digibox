@@ -96,6 +96,7 @@ model Product {
   materials   ProductMaterial[]
   dies        ProductDie[]
   quoteItems  QuoteItem[]
+  priceTiers  PriceTier[]
 }
 
 model ProductImage {
@@ -126,6 +127,7 @@ model Material {
   images      MaterialImage[]
   products    ProductMaterial[]
   quoteItems  QuoteItem[]
+  priceTiers  PriceTier[]
 }
 
 model MaterialImage {
@@ -147,6 +149,22 @@ model ProductMaterial {
   minQtyOverride Int?  // mínimo distinto para este material
   restriction String   @default("")
   @@id([productId, materialId])
+}
+
+// ───────── Precios (solo visibles para clientes APROBADOS) ─────────
+model PriceTier {
+  id        String   @id @default(cuid())
+  productId String
+  materialId String
+  gauge     String   @default("") // "" = todos los calibres
+  fromQty   Int
+  unitPrice Int      // COP entero por unidad, IVA 19 % incluido
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  material  Material @relation(fields: [materialId], references: [id], onDelete: Cascade)
+  @@unique([productId, materialId, gauge, fromQty])
+  @@index([productId])
 }
 
 // ───────── Guías / troqueles ─────────
