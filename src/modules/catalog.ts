@@ -39,7 +39,6 @@ export async function getProductBySlug(slug: string) {
       category: true,
       images: { include: { asset: true }, orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }] },
       materials: { include: { material: { include: { images: { include: { asset: true }, orderBy: { sortOrder: "asc" } } } } } },
-      dies: { include: { die: true } },
     },
   });
 }

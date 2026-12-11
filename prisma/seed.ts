@@ -120,7 +120,7 @@ async function main() {
       long: "Caja con tapa y base para regalo corporativo, cosmética y joyería. Admite forros especiales y acabados de lujo.",
       dims: "18 x 18 x 6 cm", specs: [{ label: "Cierre", value: "Tapa independiente" }, { label: "Acabados", value: "Laminado soft-touch, relieve" }],
       productColors: ["Blanco", "Natural"], gauges: ["350 g"], tags: ["Premium", "Regalo"], min: 1000, unit: "unidades", pack: 100,
-      notes: "Requiere guía nueva (en proceso de cotización con proveedor).", mats: ["cartulina-sbs"], dies: ["GU-0058"] },
+      notes: "Fabricación sujeta a confirmación de medidas en la cotización.", mats: ["cartulina-sbs"], dies: ["GU-0058"] },
     { code: "SB-001", slug: "sobre-carta-con-solapa", name: "Sobre carta con solapa", cat: "sobres", shape: "envelope", colors: ["#d9c7a3", "#f1ece1"], featured: true,
       short: "Sobre troquelado para documentos tamaño carta, con solapa y franja adhesiva.",
       long: "Sobre para documentos y papelería corporativa. Impresión personalizada de logo y datos de la empresa.",

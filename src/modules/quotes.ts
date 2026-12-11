@@ -16,7 +16,6 @@ const itemSchema = z.object({
   materialId: z.string().optional().nullable(),
   quantity: z.coerce.number().int().positive("Cantidad inválida"),
   customSize: z.string().max(500).default(""),
-  newDie: z.enum(["NO", "SI", "NOSE"]).default("NOSE"),
 });
 
 const contactSchema = z.object({
@@ -75,8 +74,8 @@ export async function submitQuote(_: QuoteState, fd: FormData): Promise<QuoteSta
       materialId: it.materialId || null,
       quantity: it.quantity,
       customSize: it.customSize,
-      needsNewDie: it.newDie === "SI",
-      dieId: it.newDie !== "SI" && existing ? existing.dieId : null,
+      needsNewDie: false,
+      dieId: existing ? existing.dieId : null,
     });
   }
 

@@ -4,7 +4,7 @@ import { PROCESS } from "@/modules/content";
 
 export const metadata: Metadata = {
   title: "Cómo trabajamos",
-  description: "Del producto a la entrega: selección, material, guía o troquel, cotización, fabricación y despacho.",
+  description: "Del producto a la entrega: selección, material, cotización, fabricación y despacho.",
   alternates: { canonical: "/como-trabajamos" },
 };
 
@@ -13,7 +13,7 @@ export default function Proceso() {
     <div className="mx-auto max-w-5xl px-5 py-12 lg:px-8">
       <p className="eyebrow">Cómo trabajamos</p>
       <h1 className="mt-3 text-4xl sm:text-5xl">Un proceso claro, de la idea a la entrega</h1>
-      <p className="mt-4 max-w-2xl text-muted">Fabricamos bajo pedido. El precio depende del producto, material, calibre, cantidad y de si ya existe la guía.</p>
+      <p className="mt-4 max-w-2xl text-muted">Fabricamos bajo pedido. El precio depende del producto, material, calibre, cantidad y de si requiere medidas o diseños especiales.</p>
 
       <ol className="mt-14 space-y-0">
         {PROCESS.map((s, i) => (
@@ -26,10 +26,10 @@ export default function Proceso() {
       </ol>
 
       <section className="mt-16 rounded-[var(--db-radius-xl)] bg-dark-surface p-8 text-dark-text sm:p-12">
-        <p className="text-xs font-bold uppercase tracking-[.12em] text-dark-primary">Guías y troqueles</p>
-        <h2 className="mt-3 text-3xl">Pagas la guía una sola vez</h2>
+        <p className="text-xs font-bold uppercase tracking-[.12em] text-dark-primary">Personalización</p>
+        <h2 className="mt-3 text-3xl">Medidas y diseños a tu medida</h2>
         <p className="mt-4 max-w-2xl leading-relaxed text-dark-muted">
-          La guía es la herramienta que corta y marca cada empaque. Tiene un costo de fabricación único, separado del costo de las unidades. Cuando ya existe, la reutilizamos en tus pedidos futuros sin cobrarla de nuevo.
+          Si tu empaque requiere medidas especiales o un diseño nuevo, lo cotizamos según tu necesidad. Cuéntanos qué buscas y te enviamos una propuesta clara.
         </p>
         <Link href="/cotizar" className="btn btn-primary mt-8">Solicitar cotización</Link>
       </section>
