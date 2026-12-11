@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
+import { setFlash } from "@/lib/flash";
 
 const bust = () => {
   revalidatePath("/");
@@ -14,7 +15,10 @@ export async function saveTestimonial(fd: FormData) {
   await requireUser();
   const id = text(fd, "id", 40);
   const quote = text(fd, "quote", 600);
-  if (!quote) redirect("/admin/casos?error=" + encodeURIComponent("Escribe el texto del caso o testimonio."));
+  if (!quote) {
+    await setFlash({ kind: "error", text: "Escribe el texto del caso o testimonio." });
+    redirect("/admin/casos");
+  }
   const data = {
     quote,
     author: text(fd, "author", 120),
@@ -25,7 +29,8 @@ export async function saveTestimonial(fd: FormData) {
   if (id) await db.testimonial.updateMany({ where: { id }, data });
   else await db.testimonial.create({ data });
   bust();
-  redirect("/admin/casos?ok=1");
+  await setFlash({ kind: "ok", text: "Cambios guardados." });
+  redirect("/admin/casos");
 }
 
 export async function deleteTestimonial(fd: FormData) {
@@ -33,5 +38,6 @@ export async function deleteTestimonial(fd: FormData) {
   const id = text(fd, "id", 40);
   if (id) await db.testimonial.deleteMany({ where: { id } });
   bust();
-  redirect("/admin/casos?ok=1");
+  await setFlash({ kind: "ok", text: "Cambios guardados." });
+  redirect("/admin/casos");
 }

@@ -5,12 +5,11 @@ import { ProductCard } from "@/components/site/ProductCard";
 import { listCategories, searchProducts } from "@/modules/catalog";
 import { PROCESS, SERVICES } from "@/modules/content";
 import { SITE, waLink } from "@/lib/site";
+import { illustrationFor } from "@/lib/illustration";
+import { collectUses } from "@/lib/uses";
 import { db } from "@/lib/db";
 
-const ILLUSTRATION = (slug: string, name: string) => {
-  const k = `${slug} ${name}`.toLowerCase();
-  return k.includes("caja") ? "cajas" : k.includes("sobre") ? "sobres" : k.includes("bolsa") ? "bolsas" : "materiales";
-};
+const ILLUSTRATION = (slug: string, name: string) => illustrationFor(slug, name);
 
 export const dynamic = "force-dynamic";
 
@@ -31,6 +30,7 @@ export default async function Home() {
 
   const hasImages = heroImgs.some(Boolean);
   const wa = waLink();
+  const uses = collectUses(cats);
   return (
     <>
       {/* HERO */}
@@ -97,6 +97,21 @@ export default async function Home() {
           ))}
         </ul>
       </section>
+      )}
+
+      {/* COMPRA POR USO (solo si alguna categoría tiene usos definidos en el panel) */}
+      {uses.length > 0 && (
+        <section className="border-y border-line bg-mint/50 py-10 lg:py-14" aria-labelledby="uso-t">
+          <div className="mx-auto max-w-7xl px-4 lg:px-8">
+            <p className="eyebrow">Compra por uso</p>
+            <h2 id="uso-t" className="mt-3 text-3xl sm:text-4xl">¿Para qué es tu empaque?</h2>
+            <ul className="mt-6 flex flex-wrap gap-2 sm:gap-3">
+              {uses.map((u) => (
+                <li key={u.slug}><Link href={`/catalogo?uso=${u.slug}`} className="chip !min-h-[44px] !px-5 text-base">{u.label}</Link></li>
+              ))}
+            </ul>
+          </div>
+        </section>
       )}
 
       {/* DESTACADOS */}

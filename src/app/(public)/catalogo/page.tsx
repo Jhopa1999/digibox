@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ProductCard } from "@/components/site/ProductCard";
 import { cardPrice, getPricesForViewer } from "@/modules/pricing";
+import { collectUses, parseUses } from "@/lib/uses";
 import { listCategories, listMaterials, searchProducts } from "@/modules/catalog";
 
 export const metadata: Metadata = {
@@ -12,15 +13,15 @@ export const metadata: Metadata = {
 
 export const dynamic = "force-dynamic";
 
-type SP = { q?: string; categoria?: string; material?: string };
+type SP = { q?: string; categoria?: string; material?: string; uso?: string };
 
 export default async function Catalogo({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
-  const [cats, mats, products] = await Promise.all([
-    listCategories(),
-    listMaterials(),
-    searchProducts({ q: sp.q, category: sp.categoria, material: sp.material }),
-  ]);
+  const [cats, mats] = await Promise.all([listCategories(), listMaterials()]);
+  const uses = collectUses(cats);
+  const activeUse = uses.find((u) => u.slug === sp.uso);
+  const useSlugs = activeUse ? cats.filter((c) => parseUses(c.useCase).some((u) => u.slug === activeUse.slug)).map((c) => c.slug) : undefined;
+  const products = await searchProducts({ q: sp.q, category: sp.categoria, categories: useSlugs, material: sp.material });
   const prices = await getPricesForViewer(products.map((p) => p.id));
   const href = (patch: Partial<SP>) => {
     const p = new URLSearchParams();
@@ -31,8 +32,9 @@ export default async function Catalogo({ searchParams }: { searchParams: Promise
   };
   const activeCat = cats.find((c) => c.slug === sp.categoria);
   const activeMat = mats.find((m) => m.slug === sp.material);
-  const activeChips: { kind: "q" | "c" | "m"; label: string; remove: string }[] = [
+  const activeChips: { kind: "q" | "c" | "m" | "u"; label: string; remove: string }[] = [
     ...(sp.q ? [{ kind: "q" as const, label: `Búsqueda: ${sp.q}`, remove: href({ q: undefined }) }] : []),
+    ...(activeUse ? [{ kind: "u" as const, label: `Uso: ${activeUse.label}`, remove: href({ uso: undefined }) }] : []),
     ...(activeCat ? [{ kind: "c" as const, label: activeCat.name, remove: href({ categoria: undefined }) }] : []),
     ...(activeMat ? [{ kind: "m" as const, label: activeMat.name, remove: href({ material: undefined }) }] : []),
   ];
@@ -45,6 +47,15 @@ export default async function Catalogo({ searchParams }: { searchParams: Promise
           <Link key={c.id} href={href({ categoria: c.slug })} className="chip" aria-current={sp.categoria === c.slug ? "true" : undefined}>{c.name}</Link>
         ))}
       </div>
+      {uses.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="mr-2 text-xs font-bold uppercase tracking-[.12em] text-muted">Uso</span>
+          <Link href={href({ uso: undefined })} className="chip" aria-current={!activeUse ? "true" : undefined}>Todos</Link>
+          {uses.map((u) => (
+            <Link key={u.slug} href={href({ uso: u.slug })} className="chip" aria-current={activeUse?.slug === u.slug ? "true" : undefined}>{u.label}</Link>
+          ))}
+        </div>
+      )}
       <div className="flex flex-wrap items-center gap-2">
         <span className="mr-2 text-xs font-bold uppercase tracking-[.12em] text-muted">Material</span>
         <Link href={href({ material: undefined })} className="chip" aria-current={!sp.material ? "true" : undefined}>Todos</Link>
@@ -66,6 +77,7 @@ export default async function Catalogo({ searchParams }: { searchParams: Promise
       <form className="mt-8 flex flex-col gap-3 sm:flex-row" action="/catalogo" role="search">
         {sp.categoria && <input type="hidden" name="categoria" value={sp.categoria} />}
         {sp.material && <input type="hidden" name="material" value={sp.material} />}
+        {activeUse && <input type="hidden" name="uso" value={activeUse.slug} />}
         <label htmlFor="q" className="sr-only">Buscar por nombre o referencia</label>
         <input id="q" name="q" type="search" defaultValue={sp.q} placeholder="Buscar por nombre o referencia…" className="field sm:max-w-md" />
         <button className="btn btn-primary">Buscar</button>
@@ -85,7 +97,7 @@ export default async function Catalogo({ searchParams }: { searchParams: Promise
 
       <details className="mt-6 rounded-[var(--db-radius-lg)] border border-line bg-white lg:hidden">
         <summary className="flex min-h-[44px] cursor-pointer items-center justify-between px-4 text-sm font-semibold">
-          <span>Filtrar por categoría y material{activeChips.filter((c) => c.kind !== "q").length > 0 ? ` (${activeChips.filter((c) => c.kind !== "q").length})` : ""}</span>
+          <span>Filtrar por categoría, uso y material{activeChips.filter((c) => c.kind !== "q").length > 0 ? ` (${activeChips.filter((c) => c.kind !== "q").length})` : ""}</span>
           <span aria-hidden="true">▾</span>
         </summary>
         <div className="border-t border-line p-4">{filters}</div>

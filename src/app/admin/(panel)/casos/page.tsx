@@ -6,9 +6,8 @@ import { deleteTestimonial, saveTestimonial } from "@/modules/admin/testimonials
 export const metadata = { title: "Casos y testimonios" };
 export const dynamic = "force-dynamic";
 
-export default async function Casos({ searchParams }: { searchParams: Promise<{ error?: string; ok?: string }> }) {
+export default async function Casos() {
   await requireUser();
-  const sp = await searchParams;
   const rows = await db.testimonial.findMany({ orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }] });
   return (
     <div className="max-w-3xl">
@@ -16,8 +15,7 @@ export default async function Casos({ searchParams }: { searchParams: Promise<{ 
       <p className="-mt-4 mb-6 text-sm text-muted">
         Escribe solo casos y opiniones reales, con permiso de quien los da. La sección del inicio aparece cuando hay al menos un registro activo.
       </p>
-      <Notice error={sp.error} />
-      {sp.ok && <p role="status" className="mb-6 alert alert-success text-sm">Cambios guardados.</p>}
+      <Notice />
       <Card title="Agregar caso o testimonio">
         <form action={saveTestimonial} className="space-y-4">
           <Field label="Texto" name="quote" rows={3} required hint="Máximo 600 caracteres." />

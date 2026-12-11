@@ -72,6 +72,8 @@ model Category {
   active      Boolean  @default(true)
   seoTitle    String   @default("")
   seoDesc     String   @default("")
+  /// Usos o ocasiones separados por coma (p. ej. "Repostería, Regalos y eventos"). Vacío = la categoría no aparece en «Compra por uso».
+  useCase     String   @default("")
   products    Product[]
 }
 

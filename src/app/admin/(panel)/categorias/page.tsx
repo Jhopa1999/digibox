@@ -6,13 +6,12 @@ import { deleteCategory, saveCategory } from "@/modules/admin/catalog";
 export const metadata = { title: "Categorías" };
 export const dynamic = "force-dynamic";
 
-export default async function Categorias({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
-  const { error } = await searchParams;
+export default async function Categorias() {
   const cats = await db.category.findMany({ include: { image: true, _count: { select: { products: true } } }, orderBy: { sortOrder: "asc" } });
   return (
     <div className="max-w-4xl">
       <PageHead title="Categorías" />
-      <Notice error={error} />
+      <Notice />
       <div className="space-y-4">
         {cats.map((c) => (
           <details key={c.id} className="group card">
@@ -27,6 +26,7 @@ export default async function Categorias({ searchParams }: { searchParams: Promi
                 <Field label="URL amigable" name="slug" defaultValue={c.slug} />
                 <Field label="Descripción" name="description" defaultValue={c.description} rows={2} className="sm:col-span-2" />
                 <Field label="Orden" name="sortOrder" type="number" defaultValue={c.sortOrder} />
+                <Field label="Compra por uso (opcional)" name="useCase" defaultValue={c.useCase} placeholder="Repostería, Domicilios" hint="Separa los usos con coma. Si ninguna categoría tiene usos, la sección «Compra por uso» no se muestra." />
                 <div><label className="label">Imagen (reemplaza la actual)</label><input type="file" name="file" accept="image/*" className="text-sm" /></div>
                 <Field label="Título SEO" name="seoTitle" defaultValue={c.seoTitle} /><Field label="Descripción SEO" name="seoDesc" defaultValue={c.seoDesc} />
                 <div className="sm:col-span-2"><Check name="active" label="Activa" defaultChecked={c.active} /></div>
@@ -41,6 +41,7 @@ export default async function Categorias({ searchParams }: { searchParams: Promi
         <form action={saveCategory.bind(null, null)} className="grid gap-4 sm:grid-cols-2">
           <Field label="Nombre" name="name" required /><Field label="Orden" name="sortOrder" type="number" defaultValue={cats.length} />
           <Field label="Descripción" name="description" rows={2} className="sm:col-span-2" />
+          <Field label="Compra por uso (opcional)" name="useCase" placeholder="Repostería, Domicilios" hint="Separa los usos con coma." className="sm:col-span-2" />
           <div><label className="label">Imagen</label><input type="file" name="file" accept="image/*" className="text-sm" /></div>
           <div className="self-end"><Check name="active" label="Activa" defaultChecked /></div>
           <div className="sm:col-span-2"><button className="btn btn-primary btn-sm">Crear categoría</button></div>

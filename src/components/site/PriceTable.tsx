@@ -16,17 +16,28 @@ export function PriceTable({ materials, unit, slug }: { materials: { id: string;
             <div key={m.id}>
               <h2 className="font-sans text-base font-semibold">{m.name}</h2>
               {groups.length === 0 && <QuoteCta slug={slug} />}
-              {groups.map((g) => (
-                <table key={g} className="mt-2 w-full text-sm">
-                  <caption className="pb-1 text-left text-xs text-muted">{g ? `Calibre ${g}` : groups.length > 1 ? "Otros calibres" : "Todos los calibres"}</caption>
-                  <thead><tr className="border-b border-line text-left text-xs text-muted"><th className="py-1.5 font-medium" scope="col">Desde ({unit})</th><th className="py-1.5 text-right font-medium" scope="col">Precio por unidad</th></tr></thead>
-                  <tbody>
-                    {m.tiers.filter((t) => t.gauge === g).sort((a, b) => a.fromQty - b.fromQty).map((t) => (
-                      <tr key={t.fromQty} className="border-b border-line last:border-0"><td className="py-1.5">{num(t.fromQty)}</td><td className="py-1.5 text-right font-semibold">{cop(t.unitPrice)} <span className="text-xs font-normal text-muted">IVA incluido</span></td></tr>
-                    ))}
-                  </tbody>
-                </table>
-              ))}
+              {groups.map((g, gi) => {
+                const rows = m.tiers.filter((t) => t.gauge === g).sort((a, b) => a.fromQty - b.fromQty);
+                const label = g ? `Calibre ${g}` : groups.length > 1 ? "Otros calibres" : "Todos los calibres";
+                const table = (
+                  <table className="mt-2 w-full text-sm">
+                    <caption className={groups.length > 1 ? "sr-only" : "pb-1 text-left text-xs text-muted"}>{label}</caption>
+                    <thead><tr className="border-b border-line text-left text-xs text-muted"><th className="py-1.5 font-medium" scope="col">Desde ({unit})</th><th className="py-1.5 text-right font-medium" scope="col">Precio por unidad</th></tr></thead>
+                    <tbody>
+                      {rows.map((t) => (
+                        <tr key={t.fromQty} className="border-b border-line last:border-0"><td className="py-1.5">{num(t.fromQty)}</td><td className="py-1.5 text-right font-semibold">{cop(t.unitPrice)} <span className="text-xs font-normal text-muted">IVA incluido</span></td></tr>
+                      ))}
+                    </tbody>
+                  </table>
+                );
+                // con varios calibres, cada tabla se pliega para que la lista no sea larguísima en móvil
+                return groups.length > 1 ? (
+                  <details key={g} open={gi === 0} className="mt-2 rounded-[var(--db-radius-md)] border border-line px-3">
+                    <summary className="flex min-h-[44px] cursor-pointer items-center justify-between text-sm font-semibold">{label}<span className="text-xs font-normal text-muted">{rows.length} {rows.length === 1 ? "escala" : "escalas"}</span></summary>
+                    <div className="pb-2">{table}</div>
+                  </details>
+                ) : <div key={g}>{table}</div>;
+              })}
             </div>
           );
         })}

@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { readFlash } from "@/lib/flash";
+import { FlashAlert } from "@/components/FlashAlert";
 
 export function PageHead({ title, action, back }: { title: string; action?: { href: string; label: string }; back?: { href: string; label: string } }) {
   return (
@@ -47,8 +49,10 @@ export function Check({ name, label, defaultChecked }: { name: string; label: st
   );
 }
 
-export function Notice({ error }: { error?: string }) {
-  return error ? <p role="alert" className="mb-6 alert alert-error text-sm">{error}</p> : null;
+/** Aviso de un solo uso (cookie flash). Sin parámetros en la URL. */
+export async function Notice() {
+  const flash = await readFlash();
+  return flash ? <FlashAlert flash={flash} /> : null;
 }
 
 export function Badge({ on, yes = "Activo", no = "Inactivo" }: { on: boolean; yes?: string; no?: string }) {

@@ -9,9 +9,8 @@ import { getSession } from "@/lib/auth";
 export const metadata = { title: "Editar guía" };
 export const dynamic = "force-dynamic";
 
-export default async function Editar({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string; ok?: string }> }) {
+export default async function Editar({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { error, ok } = await searchParams;
   const [die, products, session] = await Promise.all([
     db.die.findUnique({ where: { id }, include: { products: true, images: { include: { asset: true }, orderBy: { sortOrder: "asc" } } } }),
     db.product.findMany({ orderBy: { name: "asc" } }), getSession(),
@@ -20,8 +19,7 @@ export default async function Editar({ params, searchParams }: { params: Promise
   return (
     <div className="max-w-4xl space-y-6">
       <PageHead title={`${die.code} · ${die.name}`} back={{ href: "/admin/guias", label: "Guías" }} />
-      <Notice error={error} />
-      {ok && <p className="alert alert-success text-sm">Cambios guardados.</p>}
+      <Notice />
       <Card title="Fotografías y archivos de referencia"><ImageManager kind="die" ownerId={die.id} images={die.images} /></Card>
       <DieForm die={die} products={products} />
       {session?.role === "ADMIN" && <Card title="Zona de riesgo"><form action={deleteDie.bind(null, die.id)}><button className="btn btn-danger btn-sm">Eliminar guía</button></form></Card>}

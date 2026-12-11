@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Photo } from "@/components/Photo";
 import { cop, num } from "@/lib/format";
 import { list } from "@/lib/json";
+import { illustrationFor } from "@/lib/illustration";
 
 type P = {
   slug: string; code: string; name: string; shortDesc: string; minOrderQty: number; unit: string; featured: boolean; tags: string;
@@ -17,8 +18,13 @@ export function ProductCard({ p, priority = false, price }: { p: P; priority?: b
   return (
     <Link href={`/producto/${p.slug}`} className="group block">
       <div className="relative aspect-[4/5] overflow-hidden rounded-[var(--db-radius-lg)] bg-mint">
-        <Photo asset={first} alt={p.name} priority={priority} sizes="(min-width:1024px) 25vw, (min-width:640px) 50vw, 100vw"
-          className={`h-full w-full transition duration-700 group-hover:scale-105 ${second ? "group-hover:opacity-0" : ""}`} />
+        {first ? (
+          <Photo asset={first} alt={p.name} priority={priority} sizes="(min-width:1024px) 25vw, (min-width:640px) 50vw, 100vw"
+            className={`h-full w-full transition duration-700 group-hover:scale-105 ${second ? "group-hover:opacity-0" : ""}`} />
+        ) : (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={`/brand/illustrations/${illustrationFor(p.category.name, p.name)}.svg`} alt="" width={160} height={160} loading="lazy" className="mx-auto h-full w-auto max-w-[55%] p-4" />
+        )}
         {second && (
           <Photo asset={second} alt="" sizes="(min-width:1024px) 25vw, 50vw"
             className="absolute inset-0 h-full w-full opacity-0 transition duration-700 group-hover:scale-105 group-hover:opacity-100" />
