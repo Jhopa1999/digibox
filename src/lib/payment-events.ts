@@ -1,4 +1,5 @@
 import { db } from "./db";
+import { clearPaidCartLines } from "./cart-clear";
 import { notifySales } from "./notify";
 import { sendOrderMail } from "./order-mail";
 import { SITE } from "./site";
@@ -88,10 +89,7 @@ export async function applyTransactionEvent(body: { data?: { transaction?: Tx } 
           }
         }
         // Solo las líneas pagadas: lo que el cliente agregó después de iniciar el pago se conserva.
-        for (const it of payment.order.items) {
-          if (!it.productId || !it.materialId) continue;
-          await tx.cartItem.deleteMany({ where: { cart: { customerId: payment.order.customerId }, productId: it.productId, materialId: it.materialId, gauge: it.gauge, quantity: it.quantity } });
-        }
+        await clearPaidCartLines(tx, payment.order);
       } else alreadyPaidOrder = true;
     }
     return true;

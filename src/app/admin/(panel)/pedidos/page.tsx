@@ -1,8 +1,10 @@
 import Link from "next/link";
+import { after } from "next/server";
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { PageHead } from "@/components/admin/ui";
 import { cop, dateCO } from "@/lib/format";
+import { maybeAutoExpire } from "@/lib/order-expiry";
 import { ExpireCard } from "./expire-card";
 import { ORDER_STATUS_OPTIONS, PAYMENT_STATUS_LABELS, orderStatusLabel, orderStatusTone, paymentStatusMeta } from "@/lib/order-labels";
 
@@ -11,6 +13,8 @@ export const dynamic = "force-dynamic";
 
 export default async function Pedidos({ searchParams }: { searchParams: Promise<{ pago?: string; estado?: string }> }) {
   const user = await requireUser(["ADMIN", "COMERCIAL"]);
+  // Expiración automática de pedidos sin pago: tras responder, como máximo una vez por hora (ver docs/FASE-2.md).
+  after(() => maybeAutoExpire());
   const { pago, estado } = await searchParams;
   const filter = PAYMENT_STATUS_LABELS.find((s) => s.value === pago)?.value;
   const stFilter = ORDER_STATUS_OPTIONS.find((s) => s.value === estado)?.value;

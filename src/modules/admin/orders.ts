@@ -5,7 +5,10 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { SITE } from "@/lib/site";
-import { canCancel, canTransition, isOrderStatus } from "@/lib/order-status";
+import { canTransition, isOrderStatus } from "@/lib/order-status";
+import { cancelWithReason, loadOrderForCancel } from "@/lib/order-cancel";
+import { expireOrders, type ExpireResult } from "@/lib/order-expiry";
+import { clearPaidCartLines } from "@/lib/cart-clear";
 import { orderStatusLabel } from "@/lib/order-labels";
 import { cop } from "@/lib/format";
 import { reconcilePendingPayment } from "@/lib/payment-events";
@@ -74,38 +77,6 @@ export async function addOrderNote(id: string, fd: FormData): Promise<OrderActio
   return { ok: true };
 }
 
-type Actor = { id: string; name: string };
-type CancelTarget = NonNullable<Awaited<ReturnType<typeof loadOrderForCancel>>>;
-const loadOrderForCancel = (id: string) => db.order.findUnique({ where: { id }, include: { customer: true } });
-
-/**
- * Ruta común de cancelación (cancelOrder y expiración): estado, historial con autor, aviso al cliente y al equipo.
- * onlyUnpaid evita cancelar si el pago se aprobó entretanto.
- */
-async function cancelWithReason(o: CancelTarget, reason: string, u: Actor, onlyUnpaid = false): Promise<OrderActionResult> {
-  if (!canCancel(o.status)) return { error: `Un pedido "${orderStatusLabel(o.status)}" no se puede cancelar.` };
-  const id = o.id;
-  const now = new Date();
-  const refund = await db.$transaction(async (tx) => {
-    const upd = await tx.order.updateMany({ where: { id, status: o.status, ...(onlyUnpaid ? { paymentStatus: "PENDIENTE" } : {}) }, data: { status: "CANCELADO", cancelledAt: now, cancelReason: reason } });
-    if (upd.count === 0) return null;
-    // Se lee dentro de la transacción: si un pago se aprobó justo antes, también cuenta como pagado.
-    const cur = await tx.order.findUnique({ where: { id }, select: { paymentStatus: true } });
-    const needsRefund = cur?.paymentStatus === "PAGADO";
-    if (needsRefund) await tx.order.update({ where: { id }, data: { refundRequired: true } });
-    await tx.orderStatusLog.create({ data: { orderId: id, kind: "ESTADO", fromStatus: o.status, toStatus: "CANCELADO", note: reason, customerVisible: true, userId: u.id, userName: u.name } });
-    return needsRefund;
-  });
-  if (refund === null) return { error: STALE };
-  await sendOrderMail("CANCELADO", o, { reason });
-  await notifySalesSafe(
-    `Pedido ${o.number} cancelado${refund ? ": requiere reembolso manual" : ""}`,
-    `${u.name} canceló el pedido ${o.number} de ${o.customer.companyName}. Motivo: ${reason}.${refund ? "\nEl pedido estaba pagado: hay que devolver el dinero manualmente en el panel de Wompi." : ""}\n\n${SITE.url}/admin/pedidos/${id}`,
-  );
-  refresh(id);
-  return { ok: true };
-}
-
 /** Cancela el pedido con motivo. Si ya estaba pagado marca el reembolso manual; nunca llama a Wompi. */
 export async function cancelOrder(id: string, fd: FormData): Promise<OrderActionResult> {
   const u = await requireUser(["ADMIN", "COMERCIAL"]);
@@ -113,7 +84,13 @@ export async function cancelOrder(id: string, fd: FormData): Promise<OrderAction
   if (!p.success) return { error: firstError(p.error) };
   const o = await loadOrderForCancel(id);
   if (!o) return { error: "No encontramos el pedido." };
-  return cancelWithReason(o, p.data.reason, u);
+  // Cancelar un pedido con pago aprobado exige reembolso manual: solo ADMIN. COMERCIAL cancela solo pedidos sin pagar,
+  // y onlyUnpaid evita que cancele si el pago se aprobó entretanto.
+  const isAdmin = u.role === "ADMIN";
+  if (!isAdmin && o.paymentStatus === "PAGADO") return { error: "Solo un administrador puede cancelar un pedido pagado." };
+  const r = await cancelWithReason(o, p.data.reason, u, !isAdmin);
+  if (r.ok) refresh(id);
+  return r;
 }
 
 export type ReconcileActionResult = { ok?: boolean; error?: string; message?: string };
@@ -134,48 +111,26 @@ export async function reconcilePayment(paymentId: string): Promise<ReconcileActi
   return { ok: true, message: "Wompi reporta el pago como fallido o anulado. Se actualizó el pago." };
 }
 
-export type ExpireResult = { ok?: boolean; error?: string; cancelled?: number; skipped?: number; errors?: number };
+export type { ExpireResult };
 const expireForm = z.object({ days: z.coerce.number().int("Los días deben ser un número entero.").min(1, "Indica entre 1 y 90 días.").max(90, "Indica entre 1 y 90 días.") });
 
-/**
- * Cancela pedidos pendientes de pago con más de N días (solo ADMIN). Antes de cancelar cada uno consulta a Wompi sus pagos pendientes:
- * si Wompi no responde, o algún pago está aprobado o en proceso, el pedido se omite.
- */
+/** Cancela pedidos pendientes de pago con más de N días (solo ADMIN). La lógica compartida con la expiración automática está en lib/order-expiry. */
 export async function expirePendingOrders(fd: FormData): Promise<ExpireResult> {
   const u = await requireUser(["ADMIN"]);
   const p = expireForm.safeParse({ days: String(fd.get("days") ?? "7").trim() || "7" });
   if (!p.success) return { error: firstError(p.error) };
-  const cutoff = new Date(Date.now() - p.data.days * 86_400_000);
-  const orders = await db.order.findMany({ where: { status: "PENDIENTE_PAGO", paymentStatus: "PENDIENTE", createdAt: { lt: cutoff } }, select: { id: true, payments: { where: { status: "PENDING", provider: "WOMPI" }, select: { id: true } } }, orderBy: { createdAt: "asc" }, take: 200 });
-  let cancelled = 0, skipped = 0, errors = 0;
-  for (const ord of orders) {
-    let safe = true;
-    let failed = false;
-    for (const pay of ord.payments) {
-      const r = await reconcilePendingPayment(pay.id);
-      if (r.ok) { if (r.wompiStatus === "APPROVED" || r.wompiStatus === "PENDING") safe = false; }
-      else if (r.kind === "unavailable") { failed = true; break; }
-      else if (r.kind === "invalid") safe = false;
-    }
-    if (failed) { errors++; continue; }
-    // Se vuelve a leer: la reconciliación pudo pagar el pedido.
-    const o = await loadOrderForCancel(ord.id);
-    const approved = o ? await db.payment.count({ where: { orderId: o.id, status: "APPROVED" } }) : 0;
-    if (!safe || !o || o.status !== "PENDIENTE_PAGO" || o.paymentStatus !== "PENDIENTE" || approved > 0) { skipped++; continue; }
-    const res = await cancelWithReason(o, "Expirado por falta de pago", u, true);
-    if (res.ok) cancelled++; else skipped++;
-  }
+  const r = await expireOrders(p.data.days, u, 200);
   revalidatePath("/admin/pedidos");
-  return { ok: true, cancelled, skipped, errors };
+  return r;
 }
 
-/** Registra un pago por transferencia (fuera de línea). Deja el pedido CONFIRMADO; solo aplica a pedidos sin pagar. */
+/** Registra un pago por transferencia (fuera de línea, solo ADMIN). Deja el pedido CONFIRMADO; solo aplica a pedidos sin pagar. */
 export async function markPaidOffline(id: string, fd: FormData): Promise<OrderActionResult> {
-  const u = await requireUser(["ADMIN", "COMERCIAL"]);
+  const u = await requireUser(["ADMIN"]);
   const p = offlineForm.safeParse({ reference: String(fd.get("reference") ?? ""), note: field(fd, "note") });
   if (!p.success) return { error: firstError(p.error) };
   const { reference, note = "" } = p.data;
-  const o = await db.order.findUnique({ where: { id }, include: { customer: true } });
+  const o = await db.order.findUnique({ where: { id }, include: { customer: true, items: true } });
   if (!o) return { error: "No encontramos el pedido." };
   if (o.status !== "PENDIENTE_PAGO" || o.paymentStatus !== "PENDIENTE") return { error: "Solo se puede registrar el pago de un pedido pendiente de pago." };
   const now = new Date();
@@ -190,6 +145,8 @@ export async function markPaidOffline(id: string, fd: FormData): Promise<OrderAc
     });
     await tx.orderStatusLog.create({ data: { orderId: id, kind: "ESTADO", fromStatus: "PENDIENTE_PAGO", toStatus: "CONFIRMADO", note: "Pago recibido por transferencia", customerVisible: true, userId: u.id, userName: u.name } });
     await tx.orderStatusLog.create({ data: { orderId: id, kind: "NOTA", note: `Pago fuera de línea. Comprobante: ${reference}${note ? `. ${note}` : ""}`, customerVisible: false, userId: u.id, userName: u.name } });
+    // Mismas líneas que vacía el webhook al aprobar un pago en línea.
+    await clearPaidCartLines(tx, o);
     return true;
   });
   if (!done) return { error: STALE };

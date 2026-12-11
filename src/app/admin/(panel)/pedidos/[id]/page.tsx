@@ -20,7 +20,8 @@ function summarize(raw: string) {
 }
 
 export default async function PedidoAdmin({ params }: { params: Promise<{ id: string }> }) {
-  await requireUser(["ADMIN", "COMERCIAL"]);
+  const user = await requireUser(["ADMIN", "COMERCIAL"]);
+  const isAdmin = user.role === "ADMIN";
   const { id } = await params;
   const o = await db.order.findUnique({ where: { id }, include: { customer: true, items: true, payments: { orderBy: { createdAt: "desc" } }, history: { orderBy: { createdAt: "desc" } } } });
   if (!o) notFound();
@@ -80,8 +81,9 @@ export default async function PedidoAdmin({ params }: { params: Promise<{ id: st
               </ol>
             )}
           </Card>
-          {o.status === "PENDIENTE_PAGO" && !paid && <Card title="Registrar pago fuera de línea" hint="Para transferencias u otros pagos recibidos sin Wompi. El pedido pasa a Confirmado."><OfflinePayForm id={o.id} /></Card>}
-          {canCancel(o.status) && <Card title="Cancelar pedido"><CancelForm id={o.id} paid={paid} /></Card>}
+          {isAdmin && o.status === "PENDIENTE_PAGO" && !paid && <Card title="Registrar pago fuera de línea" hint="Para transferencias u otros pagos recibidos sin Wompi. El pedido pasa a Confirmado."><OfflinePayForm id={o.id} /></Card>}
+          {canCancel(o.status) && (isAdmin || !paid) && <Card title="Cancelar pedido"><CancelForm id={o.id} paid={paid} /></Card>}
+          {!isAdmin && paid && canCancel(o.status) && <Card title="Cancelar pedido"><p className="text-sm text-muted">Este pedido ya está pagado. Solo un administrador puede cancelarlo, porque exige un reembolso manual.</p></Card>}
           <Card title="Pagos">
             <ul className="space-y-3 text-sm">
               {o.payments.map((p) => (
