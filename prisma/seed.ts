@@ -19,6 +19,7 @@ async function main() {
   console.log("Limpiando…");
   await db.quoteStatusLog.deleteMany(); await db.quoteNote.deleteMany(); await db.quoteAttachment.deleteMany();
   await db.quoteItem.deleteMany(); await db.quoteRequest.deleteMany();
+  await db.address.deleteMany(); await db.customer.deleteMany(); await db.setting.deleteMany();
   await db.productDie.deleteMany(); await db.productMaterial.deleteMany();
   await db.productImage.deleteMany(); await db.materialImage.deleteMany(); await db.dieImage.deleteMany();
   await db.product.deleteMany(); await db.die.deleteMany(); await db.material.deleteMany();
@@ -29,6 +30,21 @@ async function main() {
       { email: "admin@digibox.co", name: "Administrador DIGIBOX", role: "ADMIN", passwordHash: await bcrypt.hash("Digibox2026!", 10) },
       { email: "ventas@digibox.co", name: "Equipo Comercial", role: "COMERCIAL", passwordHash: await bcrypt.hash("Ventas2026!", 10) },
     ],
+  });
+
+  // Ajustes y clientes demo (solo seed local; bootstrap.ts de producción no crea clientes)
+  await db.setting.create({ data: { key: "shippingFlatCop", value: "0" } }); // 0 = por definir
+  const demoHash = await bcrypt.hash("Cliente2026!!", 10);
+  const demo = await db.customer.create({
+    data: {
+      email: "compras@aprobado.example", passwordHash: demoHash, companyName: "Empaques Aprobados S.A.S.", nit: "900123456", contactName: "Laura Gómez", phone: "3001112233",
+      status: "APROBADO", approvedAt: new Date(), termsAcceptedAt: new Date(),
+      billingName: "Empaques Aprobados S.A.S.", billingNit: "900123456", billingDv: "8", billingEmail: "facturas@aprobado.example", billingAddress: "Calle 10 # 20-30", billingCity: "Medellín", billingDept: "Antioquia",
+    },
+  });
+  await db.address.create({ data: { customerId: demo.id, label: "Bodega principal", contactName: "Laura Gómez", phone: "3001112233", department: "Antioquia", city: "Medellín", line1: "Carrera 50 # 12-34", isDefault: true } });
+  await db.customer.create({
+    data: { email: "compras@pendiente.example", passwordHash: demoHash, companyName: "Cajas Pendientes Ltda.", nit: "800765432", contactName: "Carlos Ruiz", phone: "3109998877", termsAcceptedAt: new Date() },
   });
 
   // Categorías
