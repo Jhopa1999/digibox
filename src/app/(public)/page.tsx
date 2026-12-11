@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Photo } from "@/components/Photo";
+import { cardPrice, getPricesForViewer } from "@/modules/pricing";
 import { ProductCard } from "@/components/site/ProductCard";
 import { listCategories, searchProducts } from "@/modules/catalog";
 import { PROCESS, SERVICES } from "@/modules/content";
@@ -15,6 +16,7 @@ export const dynamic = "force-dynamic";
 
 export default async function Home() {
   const [cats, featured, home] = await Promise.all([listCategories(), searchProducts({ featured: true, take: 4 }), db.homeImage.findMany({ include: { asset: true } })]);
+  const prices = await getPricesForViewer(featured.map((p) => p.id));
   const fallback = featured.map((p) => p.images[0]?.asset).filter(Boolean);
   // cada hueco usa su imagen del panel; si falta, el respaldo de destacados (sin repetir)
   const bySlot = [0, 1, 2].map((slot) => home.find((h) => h.slot === slot));
@@ -91,7 +93,7 @@ export default async function Home() {
             <p className="eyebrow">Destacados</p>
             <h2 className="mt-3 text-3xl sm:text-4xl">Referencias más solicitadas</h2>
             <div className="mt-10 grid gap-x-6 gap-y-12 sm:grid-cols-2 lg:grid-cols-4">
-              {featured.map((p) => <ProductCard key={p.id} p={p} />)}
+              {featured.map((p) => <ProductCard key={p.id} p={p} price={cardPrice(prices, p.id)} />)}
             </div>
           </div>
         </section>

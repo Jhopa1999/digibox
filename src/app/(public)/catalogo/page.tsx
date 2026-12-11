@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ProductCard } from "@/components/site/ProductCard";
+import { cardPrice, getPricesForViewer } from "@/modules/pricing";
 import { listCategories, listMaterials, searchProducts } from "@/modules/catalog";
 
 export const metadata: Metadata = {
@@ -8,6 +9,8 @@ export const metadata: Metadata = {
   description: "Cajas, sobres, bolsas y empaques troquelados al por mayor. Filtra por categoría y material.",
   alternates: { canonical: "/catalogo" },
 };
+
+export const dynamic = "force-dynamic";
 
 type SP = { q?: string; categoria?: string; material?: string };
 
@@ -18,6 +21,7 @@ export default async function Catalogo({ searchParams }: { searchParams: Promise
     listMaterials(),
     searchProducts({ q: sp.q, category: sp.categoria, material: sp.material }),
   ]);
+  const prices = await getPricesForViewer(products.map((p) => p.id));
   const href = (patch: Partial<SP>) => {
     const p = new URLSearchParams();
     const m = { ...sp, ...patch };
@@ -70,7 +74,7 @@ export default async function Catalogo({ searchParams }: { searchParams: Promise
         </div>
       ) : (
         <div className="mt-6 grid gap-x-6 gap-y-12 sm:grid-cols-2 lg:grid-cols-4">
-          {products.map((p, i) => <ProductCard key={p.id} p={p} priority={i < 4} />)}
+          {products.map((p, i) => <ProductCard key={p.id} p={p} priority={i < 4} price={cardPrice(prices, p.id)} />)}
         </div>
       )}
     </div>
