@@ -3,7 +3,9 @@ import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { Card, PageHead } from "@/components/admin/ui";
 import { cop, dateCO, num } from "@/lib/format";
-import { orderStatusLabel, paymentAttemptLabel, paymentStatusMeta } from "@/lib/order-labels";
+import { orderStatusLabel, orderStatusTone, paymentAttemptLabel, paymentStatusMeta } from "@/lib/order-labels";
+import { canCancel, nextStatuses } from "@/lib/order-status";
+import { CancelForm, NoteForm, StatusForm } from "./forms";
 
 export const metadata = { title: "Pedido" };
 export const dynamic = "force-dynamic";
@@ -20,17 +22,22 @@ function summarize(raw: string) {
 export default async function PedidoAdmin({ params }: { params: Promise<{ id: string }> }) {
   await requireUser(["ADMIN", "COMERCIAL"]);
   const { id } = await params;
-  const o = await db.order.findUnique({ where: { id }, include: { customer: true, items: true, payments: { orderBy: { createdAt: "desc" } } } });
+  const o = await db.order.findUnique({ where: { id }, include: { customer: true, items: true, payments: { orderBy: { createdAt: "desc" } }, history: { orderBy: { createdAt: "desc" } } } });
   if (!o) notFound();
   const pay = paymentStatusMeta(o.paymentStatus);
+  const paid = o.paymentStatus === "PAGADO";
+  const next = nextStatuses(o.status, { paid })[0];
   return (
     <div className="max-w-4xl space-y-6">
       <PageHead title={`Pedido ${o.number}`} back={{ href: "/admin/pedidos", label: "Pedidos" }} />
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <span className={`tag ${pay.tone}`}>{pay.label}</span>
-        <span className="tag bg-paper text-muted ring-1 ring-line">{orderStatusLabel(o.status)}</span>
+        <span className={`tag ${orderStatusTone(o.status)}`}>{orderStatusLabel(o.status)}</span>
         <span className="text-muted">Creado {dateCO(o.createdAt)}{o.paidAt ? ` · Pagado ${dateCO(o.paidAt)}` : ""}</span>
       </div>
+      {o.refundRequired && (
+        <p role="alert" className="alert alert-error text-sm font-semibold">Requiere reembolso manual en Wompi. El pedido está cancelado y el pago fue aprobado: devuelve el dinero desde el panel de Wompi.</p>
+      )}
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
           <Card title="Líneas">
@@ -48,6 +55,30 @@ export default async function PedidoAdmin({ params }: { params: Promise<{ id: st
               <div className="flex justify-between font-semibold"><dt>Total (IVA incluido)</dt><dd>{cop(o.total)}</dd></div>
             </dl>
           </Card>
+          <Card title="Estado de fabricación" hint={paid ? undefined : o.status === "PENDIENTE_PAGO" ? "El pedido pasa a Confirmado cuando se aprueba el pago." : undefined}>
+            <p className="mb-4 text-sm">Estado actual: <strong>{orderStatusLabel(o.status)}</strong>
+              {o.carrier || o.trackingNumber ? ` · ${o.carrier || "Transportadora sin indicar"}${o.trackingNumber ? `, guía ${o.trackingNumber}` : ""}` : ""}
+              {o.cancelReason ? ` · Motivo: ${o.cancelReason}` : ""}</p>
+            {next ? <StatusForm id={o.id} next={next} nextLabel={orderStatusLabel(next)} /> : <p className="text-sm text-muted">No hay más cambios de estado disponibles.</p>}
+          </Card>
+          <Card title="Notas y mensajes"><NoteForm id={o.id} /></Card>
+          <Card title="Historial">
+            {o.history.length === 0 ? <p className="text-sm text-muted">Sin movimientos.</p> : (
+              <ol className="space-y-3 text-sm">
+                {o.history.map((h) => (
+                  <li key={h.id} className="rounded-xl bg-paper p-3">
+                    <p className="font-medium">
+                      {h.kind === "ESTADO" ? `${h.fromStatus ? `${orderStatusLabel(h.fromStatus)} → ` : ""}${orderStatusLabel(h.toStatus ?? "")}` : h.kind === "MENSAJE" ? "Mensaje al cliente" : "Nota"}
+                      {!h.customerVisible && <span className="tag ml-2 ring-1 ring-line">Interna</span>}
+                    </p>
+                    {h.note && <p className="mt-1 whitespace-pre-line text-muted">{h.note}</p>}
+                    <p className="mt-1 text-xs text-muted">{dateCO(h.createdAt)} · {h.userName || "Sistema"}</p>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </Card>
+          {canCancel(o.status) && <Card title="Cancelar pedido"><CancelForm id={o.id} paid={paid} /></Card>}
           <Card title="Pagos">
             <ul className="space-y-3 text-sm">
               {o.payments.map((p) => (

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { db } from "@/lib/db";
 import { requireCustomer } from "@/lib/customer-auth";
 import { cop, dateCO } from "@/lib/format";
-import { orderStatusLabel, paymentStatusMeta } from "@/lib/order-labels";
+import { orderStatusLabel, orderStatusTone, paymentStatusMeta } from "@/lib/order-labels";
 import { AccountNav } from "../nav";
 
 export const metadata: Metadata = { title: "Mis pedidos" };
@@ -29,7 +29,7 @@ export default async function Pedidos() {
                   </div>
                   <div className="flex flex-wrap gap-2">
                     <span className={`tag ${paymentStatusMeta(o.paymentStatus).tone}`}>{paymentStatusMeta(o.paymentStatus).label}</span>
-                    <span className="tag bg-paper text-muted ring-1 ring-line">{orderStatusLabel(o.status)}</span>
+                    <span className={`tag ${orderStatusTone(o.status)}`}>{orderStatusLabel(o.status)}</span>
                   </div>
                 </Link>
               </li>

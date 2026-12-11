@@ -1,5 +1,6 @@
 import { db } from "./db";
 import { notifySales } from "./notify";
+import { sendOrderMail } from "./order-mail";
 import { SITE } from "./site";
 import { cop } from "./format";
 import { mapStatus, wompiConfig } from "./wompi";
@@ -63,6 +64,7 @@ export async function applyTransactionEvent(body: { data?: { transaction?: Tx } 
   const providerTransactionId = typeof t.id === "string" ? t.id : null;
   let paidNow = false;
   let alreadyPaidOrder = false;
+  let paidOnCancelled = false;
   const applied = await db.$transaction(async (tx) => {
     const upd = await tx.payment.updateMany({
       where: { id: payment.id, status: status === "APPROVED" ? { not: "APPROVED" } : "PENDING" },
@@ -70,9 +72,21 @@ export async function applyTransactionEvent(body: { data?: { transaction?: Tx } 
     });
     if (upd.count === 0) return false;
     if (status === "APPROVED") {
-      const paid = await tx.order.updateMany({ where: { id: payment.orderId, paymentStatus: { not: "PAGADO" } }, data: { paymentStatus: "PAGADO", status: "CONFIRMADO", paidAt: new Date() } });
+      const paid = await tx.order.updateMany({ where: { id: payment.orderId, paymentStatus: { not: "PAGADO" } }, data: { paymentStatus: "PAGADO", paymentMethod: "WOMPI", paidAt: new Date() } });
       if (paid.count === 1) {
         paidNow = true;
+        // Solo PENDIENTE_PAGO pasa a CONFIRMADO; un pedido cancelado conserva su estado y exige reembolso manual.
+        const conf = await tx.order.updateMany({ where: { id: payment.orderId, status: "PENDIENTE_PAGO" }, data: { status: "CONFIRMADO" } });
+        if (conf.count === 1) {
+          await tx.orderStatusLog.create({ data: { orderId: payment.orderId, kind: "ESTADO", fromStatus: "PENDIENTE_PAGO", toStatus: "CONFIRMADO", note: "Pago aprobado", customerVisible: true } });
+        } else {
+          const cur = await tx.order.findUnique({ where: { id: payment.orderId }, select: { status: true } });
+          if (cur?.status === "CANCELADO") {
+            await tx.order.update({ where: { id: payment.orderId }, data: { refundRequired: true } });
+            await tx.orderStatusLog.create({ data: { orderId: payment.orderId, kind: "NOTA", note: "Pago aprobado sobre un pedido cancelado: requiere reembolso manual", customerVisible: false } });
+            paidOnCancelled = true;
+          }
+        }
         // Solo las líneas pagadas: lo que el cliente agregó después de iniciar el pago se conserva.
         for (const it of payment.order.items) {
           if (!it.productId || !it.materialId) continue;
@@ -85,10 +99,16 @@ export async function applyTransactionEvent(body: { data?: { transaction?: Tx } 
   if (!applied) return { outcome: "duplicate" };
 
   const o = payment.order;
-  if (paidNow) {
+  if (paidOnCancelled) {
+    await notifySales(`Pago aprobado sobre pedido cancelado ${o.number}`, `${o.customer.companyName} pagó ${cop(o.total)} (${payment.reference}) en un pedido que ya estaba cancelado. El pedido quedó marcado "Requiere reembolso manual": devuelve el dinero desde el panel de Wompi.\n\n${SITE.url}/admin/pedidos/${o.id}`);
+  } else if (paidNow) {
     await notifySales(`Pedido ${o.number} pagado`, `${o.customer.contactName} (${o.customer.companyName}) pagó ${cop(o.total)} (IVA incluido, envío ${cop(o.shipping)}).\nReferencia: ${payment.reference}\n\n${SITE.url}/admin/pedidos`);
   } else if (alreadyPaidOrder) {
     await notifySales(`Pago duplicado en ${o.number}`, `Llegó un segundo pago aprobado (${payment.reference}) para un pedido que ya estaba pagado. Revisa y gestiona la devolución.\n\n${SITE.url}/admin/pedidos`);
+  }
+  // El correo nunca puede romper el webhook: sendOrderMail ya captura sus errores y aquí se protege además todo el bloque.
+  if (paidNow && !paidOnCancelled) {
+    try { await sendOrderMail("PAGO_APROBADO", o); } catch (e) { console.error("Aviso de pago no enviado", e); }
   }
   return { outcome: "applied" };
 }
