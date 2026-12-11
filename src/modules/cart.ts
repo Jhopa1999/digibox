@@ -35,7 +35,7 @@ export type CartLine = {
 export type CartView = { lines: CartLine[]; count: number; hasIssues: boolean } & CartTotals;
 export type CartResult = { ok: boolean; error?: string; suggestQuote?: boolean; quoteNumber?: number };
 
-export const MAX_CART_LINES = 30;
+const MAX_CART_LINES = 30;
 const MAX_QTY = 100_000_000;
 
 const NO_PRICE_MSG = "No hay precio para esta combinación o cantidad. Pídenos una cotización.";
@@ -81,6 +81,13 @@ export async function getCartForViewer(): Promise<CartView | null> {
   });
   const totals = computeTotals(lines.map((l) => ({ ok: l.status === "ok", lineTotal: l.lineTotal })), await getShippingFlat());
   return { lines, count: lines.length, hasIssues: lines.some((l) => l.status !== "ok"), ...totals };
+}
+
+/** Cantidad de líneas del carrito, solo para clientes APROBADOS (null para el resto). Sin precios. */
+export async function getCartCount(): Promise<number | null> {
+  const customer = await getApprovedCustomer();
+  if (!customer) return null;
+  return db.cartItem.count({ where: { cart: { customerId: customer.id } } });
 }
 
 async function ensureCart(customer: CustomerRow) {

@@ -5,6 +5,7 @@ import { Gallery } from "@/components/site/Gallery";
 import { Photo } from "@/components/Photo";
 import { ProductCard } from "@/components/site/ProductCard";
 import { cardPrice, getPricesForViewer, getViewerPriceState } from "@/modules/pricing";
+import { ProductBuy } from "@/components/site/ProductBuy";
 import { PriceTable } from "@/components/site/PriceTable";
 import { getProductBySlug, searchProducts } from "@/modules/catalog";
 import { list, specs, tiers } from "@/lib/json";
@@ -86,6 +87,20 @@ export default async function ProductPage({ params }: Params) {
               </div>
             )}
           </div>
+
+          {prices && (
+            <div className="mt-6">
+              <ProductBuy
+                productId={p.id} slug={p.slug} unit={p.unit} packSize={p.packSize}
+                materials={p.materials.filter((m) => m.material.available).map((m) => ({
+                  id: m.material.id, name: m.material.name,
+                  gauges: [...new Set([...gauges, ...list(m.material.gauges)])],
+                  min: m.minQtyOverride ?? p.minOrderQty,
+                  tiers: prices.get(p.id)?.materials.find((x) => x.materialId === m.material.id)?.tiers ?? [],
+                }))}
+              />
+            </div>
+          )}
 
           <div className="mt-6 flex flex-wrap gap-3">
             <Link href={`/cotizar?producto=${p.slug}`} className="btn btn-primary">Solicitar cotización</Link>

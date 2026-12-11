@@ -14,7 +14,7 @@ export function PriceTable({ materials, unit, slug }: { materials: { id: string;
           const groups = [...new Set(m.tiers.map((t) => t.gauge))].sort((a, b) => (a === "" ? -1 : b === "" ? 1 : a.localeCompare(b, "es")));
           return (
             <div key={m.id}>
-              <h3 className="font-sans text-base font-semibold">{m.name}</h3>
+              <h2 className="font-sans text-base font-semibold">{m.name}</h2>
               {groups.length === 0 && <QuoteCta slug={slug} />}
               {groups.map((g) => (
                 <table key={g} className="mt-2 w-full text-sm">

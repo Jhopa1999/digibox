@@ -1,8 +1,10 @@
 import { Header } from "@/components/site/Header";
 import { Footer } from "@/components/site/Footer";
+import { getCartCount } from "@/modules/cart";
 import { SITE, waLink } from "@/lib/site";
 
-export default function PublicLayout({ children }: { children: React.ReactNode }) {
+export default async function PublicLayout({ children }: { children: React.ReactNode }) {
+  const cartCount = await getCartCount();
   const org: Record<string, string> = { "@context": "https://schema.org", "@type": "Organization", name: SITE.name, url: SITE.url };
   if (SITE.email) org.email = SITE.email;
   if (SITE.phone) org.telephone = SITE.phone;
@@ -10,7 +12,7 @@ export default function PublicLayout({ children }: { children: React.ReactNode }
   return (
     <>
       <a href="#main" className="skip-link">Saltar al contenido</a>
-      <Header />
+      <Header cartCount={cartCount} />
       <main id="main" tabIndex={-1} className="outline-none">{children}</main>
       <Footer />
       {wa && (
