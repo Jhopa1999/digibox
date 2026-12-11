@@ -20,11 +20,11 @@ function refresh(k: ImgKind, id: string) {
 export async function gcAsset(assetId: string) {
   const a = await db.mediaAsset.findUnique({
     where: { id: assetId },
-    include: { _count: { select: { productImages: true, materialImages: true, dieImages: true, categories: true } } },
+    include: { _count: { select: { productImages: true, materialImages: true, dieImages: true, categories: true, homeImages: true } } },
   });
   if (!a) return;
   const n = a._count;
-  if (n.productImages + n.materialImages + n.dieImages + n.categories === 0) {
+  if (n.productImages + n.materialImages + n.dieImages + n.categories + n.homeImages === 0) {
     await db.mediaAsset.delete({ where: { id: assetId } });
     await deleteAssetFiles(a.key);
   }

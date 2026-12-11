@@ -17,6 +17,7 @@ model User {
   role         String   @default("COMERCIAL") // ADMIN | COMERCIAL
   active       Boolean  @default(true)
   createdAt    DateTime @default(now())
+  passwordChangedAt DateTime? // sesiones emitidas antes de esta fecha dejan de valer
   notes        QuoteNote[]
 }
 
@@ -34,6 +35,17 @@ model MediaAsset {
   materialImages MaterialImage[]
   dieImages      DieImage[]
   categories     Category[]
+  homeImages     HomeImage[]
+}
+
+// Imágenes del héroe del inicio (slot 0 principal, 1 y 2 secundarias)
+model HomeImage {
+  id        String     @id @default(cuid())
+  slot      Int        @unique
+  assetId   String
+  asset     MediaAsset @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  alt       String     @default("")
+  updatedAt DateTime   @updatedAt
 }
 
 // ───────── Catálogo ─────────

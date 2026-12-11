@@ -4,6 +4,7 @@ import { ProductCard } from "@/components/site/ProductCard";
 import { listCategories, searchProducts } from "@/modules/catalog";
 import { PROCESS, SERVICES } from "@/modules/content";
 import { SITE, waLink } from "@/lib/site";
+import { db } from "@/lib/db";
 
 const ILLUSTRATION = (slug: string, name: string) => {
   const k = `${slug} ${name}`.toLowerCase();
@@ -13,8 +14,13 @@ const ILLUSTRATION = (slug: string, name: string) => {
 export const dynamic = "force-dynamic";
 
 export default async function Home() {
-  const [cats, featured] = await Promise.all([listCategories(), searchProducts({ featured: true, take: 4 })]);
-  const heroImgs = featured.map((p) => p.images[0]?.asset).filter(Boolean).slice(0, 3);
+  const [cats, featured, home] = await Promise.all([listCategories(), searchProducts({ featured: true, take: 4 }), db.homeImage.findMany({ include: { asset: true } })]);
+  const fallback = featured.map((p) => p.images[0]?.asset).filter(Boolean);
+  // cada hueco usa su imagen del panel; si falta, el respaldo de destacados (sin repetir)
+  const bySlot = [0, 1, 2].map((slot) => home.find((h) => h.slot === slot));
+  const used = new Set(bySlot.filter(Boolean).map((h) => h!.asset.key));
+  const spare = fallback.filter((a) => a && !used.has(a.key));
+  const heroImgs = bySlot.map((h) => (h ? { ...h.asset, alt: h.alt || h.asset.alt } : spare.shift()));
 
   const wa = waLink();
   return (
