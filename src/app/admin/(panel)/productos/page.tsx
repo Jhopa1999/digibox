@@ -13,7 +13,7 @@ export default async function Productos({ searchParams }: { searchParams: Promis
   const { q } = await searchParams;
   const products = await db.product.findMany({
     where: q ? { OR: [{ name: ilike(q) }, { code: ilike(q) }] } : {},
-    include: { category: true, images: { include: { asset: true }, orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }], take: 1 } },
+    include: { category: true, _count: { select: { priceTiers: true } }, images: { include: { asset: true }, orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }], take: 1 } },
     orderBy: { createdAt: "desc" },
   });
   return (
@@ -29,6 +29,7 @@ export default async function Productos({ searchParams }: { searchParams: Promis
               <Link href={`/admin/productos/${p.id}`} className="font-medium hover:text-jade-dark">{p.name}</Link>
               <p className="text-xs text-muted">{p.code} · {p.category.name} · mín. {num(p.minOrderQty)} {p.unit}{p.featured ? " · ★ Destacado" : ""}</p>
             </div>
+            <span className={`tag ${p._count.priceTiers > 0 ? "tag-success" : "ring-1 ring-line"}`}>{p._count.priceTiers > 0 ? "Con precios" : "Sin precio"}</span>
             <Badge on={p.active} />
             <form action={toggleProduct.bind(null, p.id)}><button className="btn btn-secondary btn-sm">{p.active ? "Desactivar" : "Activar"}</button></form>
             <Link href={`/admin/productos/${p.id}`} className="btn btn-dark btn-sm">Editar</Link>
