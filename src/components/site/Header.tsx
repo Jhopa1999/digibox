@@ -41,6 +41,7 @@ export function Header() {
           ))}
         </nav>
         <div className="flex items-center gap-2">
+          <Link href="/cuenta" aria-current={pathname.startsWith("/cuenta") ? "page" : undefined} className="hidden min-h-[44px] items-center px-2 text-sm font-semibold text-graphite hover:text-jade hover:underline aria-[current=page]:text-jade sm:flex">Mi cuenta</Link>
           <Link href="/cotizar" className="btn btn-primary btn-sm">Cotizar</Link>
           <button ref={btn} type="button" className="btn btn-secondary btn-sm !px-3 md:hidden" aria-expanded={open} aria-controls="menu-movil" aria-label={open ? "Cerrar menú" : "Abrir menú"} onClick={() => setOpen((o) => !o)}>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">{open ? <path d="M6 6l12 12M18 6 6 18" /> : <path d="M4 7h16M4 12h16M4 17h16" />}</svg>
@@ -52,6 +53,7 @@ export function Header() {
           {NAV.map((n) => (
             <Link key={n.href} href={n.href} className="flex min-h-[44px] items-center rounded-lg px-2 text-base font-semibold text-graphite hover:bg-mint">{n.label}</Link>
           ))}
+          <Link href="/cuenta" className="flex min-h-[44px] items-center rounded-lg px-2 text-base font-semibold text-graphite hover:bg-mint">Mi cuenta</Link>
         </nav>
       </div>
     </header>

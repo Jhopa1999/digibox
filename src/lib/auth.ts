@@ -31,6 +31,7 @@ export async function getSession(): Promise<Session | null> {
   if (!token) return null;
   try {
     const { payload } = await jwtVerify(token, secret());
+    if (payload.aud) return null; // tokens con audiencia (p. ej. clientes) nunca abren el panel
     const user = await db.user.findUnique({ where: { id: String(payload.id) } });
     if (!user || !user.active) return null;
     return { id: user.id, role: user.role, name: user.name, email: user.email };

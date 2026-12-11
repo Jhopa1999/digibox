@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import { putFile } from "@/lib/media";
 import { notifySales } from "@/lib/notify";
 import { SITE } from "@/lib/site";
+import { getCustomer } from "@/lib/customer-auth";
 
 export type QuoteState = { ok: boolean; number?: number; error?: string; fieldErrors?: Record<string, string>; values?: Record<string, string> };
 
@@ -91,10 +92,12 @@ export async function submitQuote(_: QuoteState, fd: FormData): Promise<QuoteSta
     saved.push({ fileName: f.name.slice(0, 150), path: rel, mime: ALLOWED_EXT[ext], size: f.size });
   }
 
+  const customer = await getCustomer(); // cliente con sesión: la cotización queda vinculada a su cuenta
   const number = await nextNumber();
   await db.quoteRequest.create({
     data: {
       number,
+      customerId: customer?.id ?? null,
       ...contact.data,
       items: { create: itemsData },
       attachments: { create: saved },
@@ -115,9 +118,10 @@ export async function submitContact(_: QuoteState, fd: FormData): Promise<QuoteS
     c.error.issues.forEach((i) => (fieldErrors[String(i.path[0])] = i.message));
     return { ok: false, values: keep(fd), error: "Revisa los datos.", fieldErrors };
   }
+  const customer = await getCustomer();
   const number = await nextNumber();
   await db.quoteRequest.create({
-    data: { number, ...c.data, comments: `[Consulta de contacto]\n${c.data.comments}`, history: { create: { status: "NUEVA" } } },
+    data: { number, customerId: customer?.id ?? null, ...c.data, comments: `[Consulta de contacto]\n${c.data.comments}`, history: { create: { status: "NUEVA" } } },
   });
   await notifySales(`Nueva consulta #${number}`, `${c.data.name} · ${c.data.phone} · ${c.data.email}\n\n${c.data.comments}`);
   return { ok: true, number };

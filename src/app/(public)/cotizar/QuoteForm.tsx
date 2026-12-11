@@ -8,7 +8,9 @@ type P = { id: string; slug: string; name: string; code: string; min: number; un
 type Item = { productId: string; materialId: string; quantity: string; customSize: string };
 const init: QuoteState = { ok: false };
 
-export function QuoteForm({ products, initialSlug }: { products: P[]; initialSlug?: string }) {
+export type Prefill = { name: string; company: string; phone: string; email: string };
+
+export function QuoteForm({ products, initialSlug, prefill }: { products: P[]; initialSlug?: string; prefill?: Prefill }) {
   const first = products.find((p) => p.slug === initialSlug);
   const blank = (p?: P): Item => ({ productId: p?.id ?? "", materialId: "", quantity: p ? String(p.min) : "", customSize: "" });
   const [items, setItems] = useState<Item[]>([blank(first)]);
@@ -82,10 +84,10 @@ export function QuoteForm({ products, initialSlug }: { products: P[]; initialSlu
       <section>
         <h2 className="text-2xl">2. Tus datos</h2>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
-          <div><label className="label" htmlFor="q-name">Nombre *</label><input id="q-name" name="name" defaultValue={s.values?.name} className="field" required autoComplete="name" {...bad("name")} />{err("name")}</div>
-          <div><label className="label" htmlFor="q-company">Empresa</label><input id="q-company" name="company" defaultValue={s.values?.company} className="field" autoComplete="organization" /></div>
-          <div><label className="label" htmlFor="q-phone">Teléfono / WhatsApp *</label><input id="q-phone" name="phone" defaultValue={s.values?.phone} type="tel" className="field" required autoComplete="tel" {...bad("phone")} />{err("phone")}</div>
-          <div><label className="label" htmlFor="q-email">Correo electrónico *</label><input id="q-email" name="email" defaultValue={s.values?.email} type="email" className="field" required autoComplete="email" {...bad("email")} />{err("email")}</div>
+          <div><label className="label" htmlFor="q-name">Nombre *</label><input id="q-name" name="name" defaultValue={s.values?.name ?? prefill?.name} className="field" required autoComplete="name" {...bad("name")} />{err("name")}</div>
+          <div><label className="label" htmlFor="q-company">Empresa</label><input id="q-company" name="company" defaultValue={s.values?.company ?? prefill?.company} className="field" autoComplete="organization" /></div>
+          <div><label className="label" htmlFor="q-phone">Teléfono / WhatsApp *</label><input id="q-phone" name="phone" defaultValue={s.values?.phone ?? prefill?.phone} type="tel" className="field" required autoComplete="tel" {...bad("phone")} />{err("phone")}</div>
+          <div><label className="label" htmlFor="q-email">Correo electrónico *</label><input id="q-email" name="email" defaultValue={s.values?.email ?? prefill?.email} type="email" className="field" required autoComplete="email" {...bad("email")} />{err("email")}</div>
           <div className="sm:col-span-2"><label className="label" htmlFor="q-com">Comentarios adicionales</label><textarea id="q-com" name="comments" defaultValue={s.values?.comments} rows={3} className="field" /></div>
           <div className="sm:col-span-2">
             <label className="label" htmlFor="q-files">Archivos o imágenes de referencia (hasta 5, 10 MB c/u)</label>
