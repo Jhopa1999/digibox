@@ -181,11 +181,35 @@ try {
   await r.getByText("Demasiados intentos").waitFor();
   ok("rate limit tras 5 intentos");
 
-  // 11. Suspendido pierde acceso inmediato
+  // 10b. Cambiar la contraseña revoca las demás sesiones del cliente (y conserva la actual)
+  const a2 = await ctx();
+  await login(a2, A.email, A.pass);
+  await a2.waitForURL(`${BASE}/cuenta`);
+  const NEWPASS = "OtraClave2026!!";
+  await a2.waitForTimeout(1100); // iat tiene resolución de segundos: el cambio debe ser posterior al ingreso de a2
+  await a.goto(`${BASE}/cuenta/seguridad`);
+  await a.getByLabel("Contraseña actual *").fill(A.pass);
+  await a.getByLabel("Contraseña nueva *", { exact: true }).fill(NEWPASS);
+  await a.getByLabel("Confirma la contraseña nueva *").fill(NEWPASS);
+  await a.getByRole("button", { name: "Cambiar contraseña" }).click();
+  await a.waitForFunction(() => !document.querySelector("button[disabled]"));
+  assert.ok((await db.customer.findUnique({ where: { email: A.email } })).passwordChangedAt, "passwordChangedAt");
+  await a2.goto(`${BASE}/cuenta`);
+  assert.match(a2.url(), /\/cuenta\/ingresar/);
+  await a.goto(`${BASE}/cuenta`);
+  assert.equal(a.url(), `${BASE}/cuenta`);
+  // token viejo sin iat nunca vale tras un cambio de contraseña
+  ok("cambio de contraseña revoca otras sesiones y mantiene la actual");
+
+  // 11. Suspendido con sesión activa pierde el acceso al instante
   await db.customer.update({ where: { email: A.email }, data: { status: "SUSPENDIDO" } });
   await a.goto(`${BASE}/cuenta`);
-  await a.getByText("Tu cuenta está suspendida").waitFor();
-  ok("estado suspendido se refleja al instante");
+  assert.match(a.url(), /\/cuenta\/ingresar/);
+  await a.goto(`${BASE}/cuenta/direcciones`);
+  assert.match(a.url(), /\/cuenta\/ingresar/);
+  await login(a2, A.email, NEWPASS);
+  await a2.getByText("Tu cuenta está suspendida").waitFor();
+  ok("suspendido con sesion activa pierde acceso a /cuenta y no puede reingresar");
 
   // 12. Ajuste de envio fijo desde el panel (getShippingFlat lee la clave shippingFlatCop)
   await adm.goto(`${BASE}/admin/ajustes`);
@@ -198,7 +222,26 @@ try {
   await adm.getByRole("alert").waitFor();
   await db.setting.update({ where: { key: "shippingFlatCop" }, data: { value: "0" } });
   ok("envio fijo se guarda y valida");
+
+  // 13. Límite de registro por IP (10 por hora; ya se usaron 3 arriba)
+  for (let i = 0; i < 7; i++) {
+    await register(await ctx(), { email: `rl${i}${run}@prueba.example`, pass: "ClavePrueba2026!", nit: `7${i}${run}`.slice(0, 9), company: "Limite SAS" });
+  }
+  const lim = await ctx();
+  await lim.goto(`${BASE}/cuenta/registro`);
+  await lim.getByLabel("Razón social *").fill("Limite SAS");
+  await lim.getByLabel("NIT *").fill(`79${run}`.slice(0, 9));
+  await lim.getByLabel("Nombre de contacto *").fill("Contacto");
+  await lim.getByLabel(/Teléfono/).fill("3001234567");
+  await lim.getByLabel("Correo electrónico *").fill(`rl9${run}@prueba.example`);
+  await lim.getByLabel("Contraseña *").fill("ClavePrueba2026!");
+  await lim.getByLabel(/Autorizo el tratamiento/).check();
+  await lim.getByRole("button", { name: "Solicitar registro" }).click();
+  await lim.getByText("Demasiadas solicitudes").waitFor({ timeout: 10000 });
+  assert.equal(await db.customer.count({ where: { email: `rl9${run}@prueba.example` } }), 0);
+  ok("registro limitado por IP");
 } finally {
+  await db.customer.deleteMany({ where: { email: { startsWith: "rl", endsWith: `${run}@prueba.example` } } });
   await db.address.deleteMany({ where: { customer: { email: { in: [A.email, B.email] } } } });
   await db.customer.deleteMany({ where: { email: { in: [A.email, B.email] } } });
   await db.$disconnect();

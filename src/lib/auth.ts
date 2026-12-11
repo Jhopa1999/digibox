@@ -2,9 +2,10 @@ import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { db } from "./db";
+import { authSecret } from "./secret";
 
 const COOKIE = "digibox_session";
-const secret = () => new TextEncoder().encode(process.env.AUTH_SECRET ?? "dev-only-secret-change-me-please-32chars");
+const secret = authSecret;
 
 export type Session = { id: string; role: string; name: string; email: string };
 

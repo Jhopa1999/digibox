@@ -34,18 +34,21 @@ async function main() {
 
   // Ajustes y clientes demo (solo seed local; bootstrap.ts de producción no crea clientes)
   await db.setting.create({ data: { key: "shippingFlatCop", value: "0" } }); // 0 = por definir
-  const demoHash = await bcrypt.hash("Cliente2026!!", 10);
-  const demo = await db.customer.create({
-    data: {
-      email: "compras@aprobado.example", passwordHash: demoHash, companyName: "Empaques Aprobados S.A.S.", nit: "900123456", contactName: "Laura Gómez", phone: "3001112233",
-      status: "APROBADO", approvedAt: new Date(), termsAcceptedAt: new Date(),
-      billingName: "Empaques Aprobados S.A.S.", billingNit: "900123456", billingDv: "8", billingEmail: "facturas@aprobado.example", billingAddress: "Calle 10 # 20-30", billingCity: "Medellín", billingDept: "Antioquia",
-    },
-  });
-  await db.address.create({ data: { customerId: demo.id, label: "Bodega principal", contactName: "Laura Gómez", phone: "3001112233", department: "Antioquia", city: "Medellín", line1: "Carrera 50 # 12-34", isDefault: true } });
-  await db.customer.create({
-    data: { email: "compras@pendiente.example", passwordHash: demoHash, companyName: "Cajas Pendientes Ltda.", nit: "800765432", contactName: "Carlos Ruiz", phone: "3109998877", termsAcceptedAt: new Date() },
-  });
+  // Clientes demo con contraseña publicada en el repositorio: nunca en producción salvo SEED_DEMO_CUSTOMERS=1.
+  if (process.env.NODE_ENV !== "production" || process.env.SEED_DEMO_CUSTOMERS === "1") {
+    const demoHash = await bcrypt.hash("Cliente2026!!", 10);
+    const demo = await db.customer.create({
+      data: {
+        email: "compras@aprobado.example", passwordHash: demoHash, companyName: "Empaques Aprobados S.A.S.", nit: "900123456", contactName: "Laura Gómez", phone: "3001112233",
+        status: "APROBADO", approvedAt: new Date(), termsAcceptedAt: new Date(),
+        billingName: "Empaques Aprobados S.A.S.", billingNit: "900123456", billingDv: "8", billingEmail: "facturas@aprobado.example", billingAddress: "Calle 10 # 20-30", billingCity: "Medellín", billingDept: "Antioquia",
+      },
+    });
+    await db.address.create({ data: { customerId: demo.id, label: "Bodega principal", contactName: "Laura Gómez", phone: "3001112233", department: "Antioquia", city: "Medellín", line1: "Carrera 50 # 12-34", isDefault: true } });
+    await db.customer.create({
+      data: { email: "compras@pendiente.example", passwordHash: demoHash, companyName: "Cajas Pendientes Ltda.", nit: "800765432", contactName: "Carlos Ruiz", phone: "3109998877", termsAcceptedAt: new Date() },
+    });
+  }
 
   // Categorías
   const catDefs = [

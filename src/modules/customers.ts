@@ -1,10 +1,11 @@
 "use server";
 import bcrypt from "bcryptjs";
 import { redirect } from "next/navigation";
+import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { createCustomerSession, destroyCustomerSession, requireCustomer } from "@/lib/customer-auth";
+import { createCustomerSession, destroyCustomerSession, requireCustomer, requireWritableCustomer } from "@/lib/customer-auth";
 import { notifySales } from "@/lib/notify";
 import { parseNit } from "@/lib/nit";
 import { SITE } from "@/lib/site";
@@ -19,14 +20,21 @@ function fail(error: string, fd: FormData, keys: string[], issues?: z.ZodError):
   return { ok: false, error, fieldErrors, values: values(fd, keys.filter((k) => !/password/i.test(k))) };
 }
 
-// Límite de intentos en memoria (igual que el panel). Cubre el ingreso y el cambio de contraseña.
+// Límite de intentos en memoria (igual que el panel): se pierde al reiniciar y no se comparte entre instancias.
+// Cubre registro (por IP), ingreso (correo + IP) y cambio de contraseña.
 const attempts = new Map<string, { n: number; t: number }>();
 const WINDOW = 15 * 60_000;
-const blocked = (k: string) => { const a = attempts.get(k); return !!a && a.n >= 5 && Date.now() - a.t < WINDOW; };
-const strike = (k: string) => { const a = attempts.get(k); attempts.set(k, { n: (a && Date.now() - a.t < WINDOW ? a.n : 0) + 1, t: Date.now() }); };
+const blocked = (k: string, max = 5, w = WINDOW) => { const a = attempts.get(k); return !!a && a.n >= max && Date.now() - a.t < w; };
+const strike = (k: string, w = WINDOW) => { const a = attempts.get(k); attempts.set(k, { n: (a && Date.now() - a.t < w ? a.n : 0) + 1, t: Date.now() }); };
+
+async function clientIp() {
+  const h = await headers();
+  return (h.get("x-forwarded-for")?.split(",")[0] ?? h.get("x-real-ip") ?? "local").trim();
+}
 
 const DUMMY_HASH = bcrypt.hashSync("no-existe", 10);
-const passwordRule = z.string().min(10, "Mínimo 10 caracteres").max(100);
+const passwordRule = z.string().min(10, "Mínimo 10 caracteres").max(100)
+  .refine((v) => Buffer.byteLength(v) <= 72, "Máximo 72 bytes (bcrypt ignora el resto)");
 const phoneRule = z.string().trim().min(7, "Teléfono inválido").max(30);
 const nitRule = z.string().transform((v, ctx) => {
   const n = parseNit(v);
@@ -52,12 +60,16 @@ export async function registerCustomer(_: CState, fd: FormData): Promise<CState>
   const p = registerSchema.safeParse(Object.fromEntries(REG.map((k) => [k, fd.get(k) ?? ""])));
   if (!p.success) return fail("Revisa los datos del formulario.", fd, REG, p.error);
   const d = p.data;
+  const ipKey = `reg:${await clientIp()}`;
+  if (blocked(ipKey, 10, 60 * 60_000)) return { ok: false, error: "Demasiadas solicitudes. Intenta de nuevo más tarde." };
+  strike(ipKey, 60 * 60_000);
+  const passwordHash = await bcrypt.hash(d.password, 10); // siempre, exista o no la cuenta (tiempo uniforme)
   const dup = await db.customer.findFirst({ where: { OR: [{ email: d.email }, { nit: d.nit }] }, select: { id: true } });
   if (!dup) {
     try {
       const c = await db.customer.create({
         data: {
-          email: d.email, passwordHash: await bcrypt.hash(d.password, 10), companyName: d.companyName, tradeName: d.tradeName, nit: d.nit,
+          email: d.email, passwordHash, companyName: d.companyName, tradeName: d.tradeName, nit: d.nit,
           contactName: d.contactName, phone: d.phone, termsAcceptedAt: new Date(),
           billingName: d.companyName, billingNit: d.nit,
         },
@@ -74,16 +86,17 @@ export async function registerCustomer(_: CState, fd: FormData): Promise<CState>
 export async function loginCustomer(_: CState, fd: FormData): Promise<CState> {
   const email = str(fd, "email").trim().toLowerCase();
   const password = str(fd, "password");
-  if (blocked(email)) return { ok: false, values: { email }, error: "Demasiados intentos. Espera 15 minutos." };
+  const key = `${email}|${await clientIp()}`; // con IP, un tercero no bloquea al cliente real desde otra IP
+  if (blocked(key)) return { ok: false, values: { email }, error: "Demasiados intentos. Espera 15 minutos." };
   const c = await db.customer.findUnique({ where: { email } });
   const ok = await bcrypt.compare(password, c?.passwordHash ?? DUMMY_HASH); // compara siempre, para no filtrar por tiempo
-  if (!c) { strike(email); return { ok: false, values: { email }, error: "Correo o contraseña incorrectos." }; }
+  if (!c) { strike(key); return { ok: false, values: { email }, error: "Correo o contraseña incorrectos." }; }
   if (!ok) {
-    strike(email);
+    strike(key);
     return { ok: false, values: { email }, error: "Correo o contraseña incorrectos." };
   }
   if (c.status === "SUSPENDIDO") return { ok: false, values: { email }, error: "Tu cuenta está suspendida. Escríbenos desde la página de contacto." };
-  attempts.delete(email);
+  attempts.delete(key);
   await db.customer.update({ where: { id: c.id }, data: { lastLoginAt: new Date() } });
   await createCustomerSession(c.id);
   redirect("/cuenta");
@@ -97,7 +110,7 @@ export async function logoutCustomer() {
 // ───────── Perfil, facturación, contraseña ─────────
 const PROF = ["companyName", "tradeName", "contactName", "phone"];
 export async function updateProfile(_: CState, fd: FormData): Promise<CState> {
-  const c = await requireCustomer();
+  const c = await requireWritableCustomer();
   const p = z.object({
     companyName: z.string().trim().min(2, "Escribe la razón social").max(160),
     tradeName: z.string().trim().max(160).default(""),
@@ -112,7 +125,7 @@ export async function updateProfile(_: CState, fd: FormData): Promise<CState> {
 
 const BILL = ["billingName", "billingNit", "billingDv", "billingEmail", "billingAddress", "billingCity", "billingDept", "taxResponsibility"];
 export async function updateBilling(_: CState, fd: FormData): Promise<CState> {
-  const c = await requireCustomer();
+  const c = await requireWritableCustomer();
   const p = z.object({
     billingName: z.string().trim().min(2, "Escribe la razón social de facturación").max(160),
     billingNit: nitRule,
@@ -141,14 +154,15 @@ export async function changeCustomerPassword(_: CState, fd: FormData): Promise<C
     return { ok: false, error: "Revisa los datos.", fieldErrors: { currentPassword: "La contraseña actual es incorrecta" } };
   }
   attempts.delete(key);
-  await db.customer.update({ where: { id: c.id }, data: { passwordHash: await bcrypt.hash(next.data, 10) } });
+  await db.customer.update({ where: { id: c.id }, data: { passwordHash: await bcrypt.hash(next.data, 10), passwordChangedAt: new Date() } });
+  await createCustomerSession(c.id); // las demás sesiones quedan revocadas; esta se reemite
   return { ok: true };
 }
 
 // ───────── Direcciones (siempre acotadas al cliente de la sesión) ─────────
 const ADDR = ["id", "label", "contactName", "phone", "department", "city", "line1", "line2", "notes", "isDefault"];
 export async function saveAddress(_: CState, fd: FormData): Promise<CState> {
-  const c = await requireCustomer();
+  const c = await requireWritableCustomer();
   const p = z.object({
     label: z.string().trim().min(2, "Ponle un nombre a la dirección").max(60),
     contactName: z.string().trim().min(2, "Escribe quién recibe").max(120),
@@ -182,13 +196,13 @@ async function setDefault(customerId: string, id: string) {
 }
 
 export async function makeDefaultAddress(fd: FormData) {
-  const c = await requireCustomer();
+  const c = await requireWritableCustomer();
   await setDefault(c.id, str(fd, "id"));
   revalidatePath("/cuenta/direcciones");
 }
 
 export async function deleteAddress(fd: FormData) {
-  const c = await requireCustomer();
+  const c = await requireWritableCustomer();
   const id = str(fd, "id");
   const a = await db.address.findFirst({ where: { id, customerId: c.id } });
   if (!a) return;

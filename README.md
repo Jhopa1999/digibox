@@ -98,4 +98,4 @@ Al iniciar, `npm start` sincroniza el esquema, crea el administrador y las categ
 
 ### Datos de demostración (opcional)
 
-Desde la terminal del servicio (`railway run npm run db:seed`, o la shell de Railway) ejecuta `npm run db:seed`. Se niega a correr si ya hay productos; para forzarlo usa `SEED_FORCE=1`. No uses `npm run db:reset` en producción: borra todos los datos.
+Desde la terminal del servicio (`railway run npm run db:seed`, o la shell de Railway) ejecuta `npm run db:seed`. Se niega a correr si ya hay productos; para forzarlo usa `SEED_FORCE=1`. Con `NODE_ENV=production` el seed no crea los clientes demo (contraseña pública); para crearlos define `SEED_DEMO_CUSTOMERS=1`. No uses `npm run db:reset` en producción: borra todos los datos.
