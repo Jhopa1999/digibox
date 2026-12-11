@@ -15,6 +15,8 @@ npm run build && npm start  # http://localhost:3000
 En desarrollo: `npm run dev`.
 
 ## Accesos de demostración
+Solo para desarrollo local (`npm run db:seed` / `db:reset`). En producción el administrador se crea con `ADMIN_EMAIL` y `ADMIN_PASSWORD`; estas claves de demostración nunca deben usarse allí.
+
 | Rol | Correo | Contraseña |
 |---|---|---|
 | Administrador | admin@digibox.co | Digibox2026! |

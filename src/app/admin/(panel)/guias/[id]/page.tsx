@@ -1,3 +1,4 @@
+import { ConfirmButton } from "@/components/admin/ConfirmButton";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { Card, Notice, PageHead } from "@/components/admin/ui";
@@ -22,7 +23,7 @@ export default async function Editar({ params }: { params: Promise<{ id: string 
       <Notice />
       <Card title="Fotografías y archivos de referencia"><ImageManager kind="die" ownerId={die.id} images={die.images} /></Card>
       <DieForm die={die} products={products} />
-      {session?.role === "ADMIN" && <Card title="Zona de riesgo"><form action={deleteDie.bind(null, die.id)}><button className="btn btn-danger btn-sm">Eliminar guía</button></form></Card>}
+      {session?.role === "ADMIN" && <Card title="Zona de riesgo"><form action={deleteDie.bind(null, die.id)}><ConfirmButton message="¿Eliminar esta guía de forma definitiva?" className="btn btn-danger btn-sm">Eliminar guía</ConfirmButton></form></Card>}
     </div>
   );
 }

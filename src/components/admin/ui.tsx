@@ -58,3 +58,8 @@ export async function Notice() {
 export function Badge({ on, yes = "Activo", no = "Inactivo" }: { on: boolean; yes?: string; no?: string }) {
   return <span className={`tag ${on ? "tag-success" : "ring-1 ring-line"}`}>{on ? yes : no}</span>;
 }
+
+/** Barra de guardado fija al pie (útil en formularios largos en móvil). */
+export function SaveBar({ children }: { children: React.ReactNode }) {
+  return <div className="sticky bottom-0 z-10 -mx-5 flex gap-3 border-t border-line bg-paper/95 px-5 py-4 backdrop-blur lg:-mx-10 lg:px-10">{children}</div>;
+}

@@ -1,3 +1,4 @@
+import { ConfirmButton } from "@/components/admin/ConfirmButton";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { PageHead, Card, Field, Check, Notice, Badge } from "@/components/admin/ui";
@@ -49,7 +50,7 @@ export default async function Casos() {
                 </form>
                 <form action={deleteTestimonial} className="mt-2">
                   <input type="hidden" name="id" value={t.id} />
-                  <button className="min-h-[44px] text-sm font-semibold text-danger underline">Eliminar</button>
+                  <ConfirmButton message="¿Eliminar este caso?" className="min-h-[44px] text-sm font-semibold text-danger underline">Eliminar</ConfirmButton>
                 </form>
               </Card>
             </li>

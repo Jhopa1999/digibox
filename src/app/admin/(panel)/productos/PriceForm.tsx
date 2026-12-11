@@ -1,9 +1,9 @@
 import { AdminForm } from "@/components/admin/AdminForm";
-import { Card } from "@/components/admin/ui";
+import { Card, SaveBar } from "@/components/admin/ui";
 import { savePrices } from "@/modules/admin/catalog";
 import { list } from "@/lib/json";
 import { num } from "@/lib/format";
-import { tiersToText } from "@/lib/pricing";
+import { TiersTable } from "@/components/admin/Editors";
 
 type Props = {
   product: { id: string; minOrderQty: number; unit: string; gauges: string };
@@ -19,7 +19,7 @@ export function PriceForm({ product, materials, tiers }: Props) {
       ) : (
         <AdminForm action={savePrices.bind(null, product.id)} className="space-y-6">
           <ul className="list-disc space-y-1 pl-5 text-sm text-muted">
-            <li>Una escala por línea con el formato <code>cantidad: precio</code>, por ejemplo <code>500: 1200</code>.</li>
+            <li>Agrega un tramo por cada cantidad: «desde cantidad» y precio por unidad en COP, por ejemplo 500 y 1200.</li>
             <li>La primera escala debe coincidir con el mínimo del producto: {num(product.minOrderQty)} {product.unit}.</li>
             <li>Si un campo queda vacío, ese material o calibre muestra «Precio a cotizar». Si hay escalas de un calibre, esas reemplazan a las de «Todos los calibres» para ese calibre.</li>
           </ul>
@@ -33,20 +33,14 @@ export function PriceForm({ product, materials, tiers }: Props) {
                 <div className="grid gap-4 sm:grid-cols-2">
                   {scopes.map((sc) => {
                     const name = `tiers|${m.id}|${encodeURIComponent(sc.gauge)}`;
-                    const id = `t-${m.id}-${sc.gauge ? gauges.indexOf(sc.gauge) : "all"}`;
-                    const value = tiersToText(tiers.filter((t) => t.materialId === m.id && t.gauge === sc.gauge));
-                    return (
-                      <div key={name}>
-                        <label className="label" htmlFor={id}>{sc.label}</label>
-                        <textarea id={id} name={name} rows={4} defaultValue={value} placeholder={"500: 1200\n1000: 1050"} className="field font-mono" />
-                      </div>
-                    );
+                    const rows = tiers.filter((t) => t.materialId === m.id && t.gauge === sc.gauge).sort((a, b) => a.fromQty - b.fromQty).map((t) => ({ qty: t.fromQty, price: t.unitPrice }));
+                    return <TiersTable key={name} name={name} label={sc.label} defaultRows={rows} />;
                   })}
                 </div>
               </fieldset>
             );
           })}
-          <button className="btn btn-primary">Guardar precios</button>
+          <SaveBar><button className="btn btn-primary">Guardar precios</button></SaveBar>
         </AdminForm>
       )}
     </Card>

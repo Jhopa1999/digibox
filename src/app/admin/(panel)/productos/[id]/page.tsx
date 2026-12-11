@@ -1,3 +1,4 @@
+import { ConfirmButton } from "@/components/admin/ConfirmButton";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { db } from "@/lib/db";
@@ -32,7 +33,7 @@ export default async function Editar({ params }: { params: Promise<{ id: string 
         />
         {session?.role === "ADMIN" && (
           <Card title="Zona de riesgo" hint="Eliminar es definitivo. Si solo quieres ocultarlo, usa «Desactivar» en el listado.">
-            <form action={deleteProduct.bind(null, product.id)}><button className="btn btn-danger btn-sm">Eliminar producto</button></form>
+            <form action={deleteProduct.bind(null, product.id)}><ConfirmButton message="¿Eliminar este producto de forma definitiva?" className="btn btn-danger btn-sm">Eliminar producto</ConfirmButton></form>
           </Card>
         )}
       </div>
