@@ -2,10 +2,14 @@
 // Uso: NODE_PATH=/projects/sandbox/.qa/node_modules node --env-file=.env scripts/tests/pagos.mjs
 // El servidor debe haberse iniciado con las mismas variables (node --env-file=.env node_modules/.bin/next start).
 // Los eventos de Wompi se SIMULAN: se firman aqui con WOMPI_EVENTS_SECRET (la entrega real solo ocurre en una URL publica).
+// El servidor bajo prueba debe arrancar con WOMPI_TEST_API_BASE=http://127.0.0.1:<puerto>/v1: este script levanta ahi una API
+// de Wompi SIMULADA (GET /transactions/{id}) con la que el webhook confirma cada pago antes de marcarlo (solo opera con WOMPI_ENV != production).
+// Sin las variables: con REQUIRE_WOMPI=1 sale con codigo 2 y un mensaje claro; sin ella, imprime SKIP y sale con 0.
 // Crea clientes y pedidos de prueba y los borra; restaura Setting.shippingFlatCop.
 import { createRequire } from "node:module";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
+import http from "node:http";
 import assert from "node:assert/strict";
 const require = createRequire(import.meta.url);
 const { chromium } = require("playwright");
@@ -17,10 +21,25 @@ const SERVER_LOG = process.env.SERVER_LOG ?? "/tmp/s/log";
 const EVENTS_SECRET = process.env.WOMPI_EVENTS_SECRET;
 const INTEGRITY_SECRET = process.env.WOMPI_INTEGRITY_SECRET;
 const PUBLIC_KEY = process.env.WOMPI_PUBLIC_KEY;
-if (!EVENTS_SECRET || !INTEGRITY_SECRET || !PUBLIC_KEY) {
-  console.log("SALTADA: faltan WOMPI_PUBLIC_KEY, WOMPI_EVENTS_SECRET o WOMPI_INTEGRITY_SECRET (use node --env-file=.env)");
+const FAKE_BASE = process.env.WOMPI_TEST_API_BASE?.trim();
+if (!EVENTS_SECRET || !INTEGRITY_SECRET || !PUBLIC_KEY || !FAKE_BASE) {
+  const msg = "faltan WOMPI_PUBLIC_KEY, WOMPI_EVENTS_SECRET, WOMPI_INTEGRITY_SECRET o WOMPI_TEST_API_BASE (use node --env-file=.env y el servidor con WOMPI_TEST_API_BASE)";
+  if (process.env.REQUIRE_WOMPI === "1") { console.error(`PAGOS NO EJECUTADA (REQUIRE_WOMPI=1): ${msg}`); process.exit(2); }
+  console.log(`SKIP SALTADA: ${msg}`);
   process.exit(0);
 }
+// API de Wompi simulada: id de transaccion -> respuesta. apiDown simula una caida de red/5xx.
+const apiTx = new Map();
+let apiDown = false;
+const fakeApi = http.createServer((req, res) => {
+  const m = /\/transactions\/([^/?]+)/.exec(req.url ?? "");
+  const id = m ? decodeURIComponent(m[1]) : null;
+  if (apiDown) { res.writeHead(503); res.end("{}"); return; }
+  if (req.method !== "GET" || !id || !apiTx.has(id) || !(req.headers.authorization ?? "").startsWith("Bearer ")) { res.writeHead(404, { "content-type": "application/json" }); res.end("{}"); return; }
+  res.writeHead(200, { "content-type": "application/json" });
+  res.end(JSON.stringify({ data: apiTx.get(id) }));
+});
+await new Promise((r, j) => { fakeApi.once("error", j); fakeApi.listen(Number(new URL(FAKE_BASE).port), "127.0.0.1", r); });
 
 const db = new PrismaClient();
 const run = Date.now().toString().slice(-7);
@@ -79,7 +98,10 @@ function makeEvent(tx, { secret = EVENTS_SECRET, ts = Math.floor(Date.now() / 10
   body.signature.checksum = sha(`${acc}${ts}${secret}`);
   return body;
 }
-const post = async (body, headers = {}) => {
+/** opts.api: objeto = lo que responde la API simulada para ese id; null = la API no conoce la transaccion. Por defecto responde lo mismo que dice el evento. */
+const post = async (body, headers = {}, opts = {}) => {
+  const tid = typeof body === "object" ? body?.data?.transaction?.id : null;
+  if (tid) { if (opts.api === null) apiTx.delete(tid); else apiTx.set(tid, opts.api ?? body.data.transaction); }
   const r = await fetch(`${BASE}/api/pagos/wompi`, { method: "POST", headers: { "content-type": "application/json", ...headers }, body: typeof body === "string" ? body : JSON.stringify(body) });
   let json = null;
   try { json = await r.json(); } catch {}
@@ -162,7 +184,7 @@ try {
   assert.equal(order.paymentStatus, "PENDIENTE");
   assert.equal(order.payments.length, 1);
   assert.equal(order.payments[0].reference, ref);
-  assert.equal(order.payments[0].amountInCents, expectTotal * 100);
+  assert.equal(order.payments[0].amountInCents, BigInt(expectTotal) * 100n);
   assert.equal(order.payments[0].status, "PENDING");
   assert.equal(order.items[0].unitPrice, unit);
   ok("envio > 0: crea Order + Payment y devuelve parametros firmados hacia checkout.wompi.co");
@@ -224,9 +246,11 @@ try {
   assert.equal(await snapshot(), before, "la firma invalida no cambia nada");
   ok("webhook rechaza firma invalida, cuerpo alterado, sin firma y cabecera distinta sin tocar el estado");
 
+  const mmBefore = logCount(`Pago aprobado que no coincide en ${order.number}`);
   r = await post(makeEvent(tx("APPROVED", { amount_in_cents: 100 })));
   assert.equal(r.status, 200);
   assert.equal(r.json.outcome, "mismatch");
+  if (mmBefore !== null) { await sleep(300); assert.equal(logCount(`Pago aprobado que no coincide en ${order.number}`) - mmBefore, 1, "APPROVED con monto distinto avisa a ventas"); }
   assert.equal(await snapshot().then((s) => JSON.parse(s)[0]), "PENDING");
   r = await post(makeEvent(tx("APPROVED", { currency: "USD" })));
   assert.equal(r.json.outcome, "mismatch");
@@ -234,22 +258,48 @@ try {
   assert.equal(r.json.outcome, "ignored");
   const afterBad = JSON.parse(await snapshot());
   assert.equal(afterBad[0], "PENDING"); assert.equal(afterBad[3], "PENDIENTE"); assert.equal(afterBad[6], 1, "carrito intacto");
-  ok("monto distinto, moneda distinta y referencia distinta no marcan pagado");
+  ok("monto distinto, moneda distinta y referencia distinta no marcan pagado; APPROVED con monto distinto avisa a ventas");
+
+  // (3b) Confirmacion con la API de Wompi antes de marcar pagado (API simulada)
+  const evA = makeEvent(tx("APPROVED"));
+  apiDown = true;
+  r = await post(evA);
+  assert.equal(r.status, 500, "API de Wompi caida: 500 para que Wompi reintente");
+  apiDown = false;
+  r = await post(evA, {}, { api: { currency: "COP", ...tx("DECLINED") } });
+  assert.equal(r.status, 500, `la API aun no dice APPROVED: 500 para reintentar ${JSON.stringify(r.json)}`);
+  const vmBefore = logCount(`Pago aprobado que no coincide en ${order.number}`);
+  r = await post(evA, {}, { api: { currency: "COP", ...tx("APPROVED", { reference: "OTRA-REF" }) } });
+  assert.equal(r.status, 200); assert.equal(r.json.outcome, "mismatch", "la API trae otra referencia");
+  r = await post(makeEvent(tx("APPROVED"), { ts: 1700000005 }), {}, { api: null });
+  assert.equal(r.json.outcome, "mismatch", "la API no conoce la transaccion");
+  r = await post(makeEvent(tx("APPROVED"), { ts: 1700000006 }), {}, { api: { currency: "COP", ...tx("APPROVED", { amount_in_cents: 100 }) } });
+  assert.equal(r.json.outcome, "mismatch", "la API trae otro monto");
+  if (vmBefore !== null) { await sleep(300); assert.ok(logCount(`Pago aprobado que no coincide en ${order.number}`) - vmBefore >= 2, "las discrepancias con la API avisan a ventas"); }
+  const verAfter = JSON.parse(await snapshot());
+  assert.equal(verAfter[0], "PENDING"); assert.equal(verAfter[3], "PENDIENTE"); assert.equal(verAfter[6], 1);
+  ok("antes de marcar pagado se confirma con GET /transactions/{id}: caida o estado distinto = 500 (reintento); referencia, monto o id no confirmados = aviso y sin pago");
 
   const notiBefore = logCount(`Pedido ${order.number} pagado`);
-  r = await post(makeEvent(tx("APPROVED")), {});
-  assert.equal(r.status, 200); assert.equal(r.json.outcome, "applied");
+  const evOk = makeEvent(tx("APPROVED"));
+  const burst = await Promise.all([1, 2, 3, 4, 5, 6].map(() => post(evOk)));
+  assert.ok(burst.every((x) => x.status === 200), `webhooks en paralelo sin errores: ${burst.map((x) => x.status)}`);
+  assert.equal(burst.filter((x) => x.json.outcome === "applied").length, 1, "exactamente un evento aplica los efectos");
+  assert.ok(burst.every((x) => x.json.outcome === "applied" || x.json.outcome === "duplicate"));
+  r = { status: 200, json: { outcome: "applied" } };
   let o = await db.order.findUnique({ where: { id: order.id } });
   assert.equal(o.paymentStatus, "PAGADO"); assert.equal(o.status, "CONFIRMADO"); assert.ok(o.paidAt);
   assert.equal(await cartCount(A.id), 0, "APPROVED vacia el carrito");
   const p = await db.payment.findUnique({ where: { reference: ref } });
   assert.equal(p.status, "APPROVED"); assert.equal(p.providerTransactionId, `T-${run}-APPROVED`); assert.ok(p.rawPayload.includes("transaction.updated"));
-  ok("APPROVED marca pagado, guarda el evento y vacia el carrito");
+  ok("APPROVED (6 entregas en paralelo) marca pagado una sola vez, guarda el evento y vacia el carrito");
 
   const paidAt = o.paidAt.getTime();
   const same = makeEvent(tx("APPROVED"), { ts: 1700000000 });
   for (let i = 0; i < 3; i++) { r = await post(same); assert.equal(r.status, 200); assert.equal(r.json.outcome, "duplicate"); }
   r = await post(makeEvent(tx("DECLINED"))); assert.equal(r.json.outcome, "duplicate", "no se degrada un pago aprobado");
+  r = await post(makeEvent(tx("PENDING"), { ts: 1600000000 })); assert.equal(r.json.outcome, "duplicate", "un PENDING tardio no degrada un pago aprobado");
+  assert.equal((await db.payment.findUnique({ where: { reference: ref } })).status, "APPROVED");
   const hdr = makeEvent(tx("APPROVED"), { ts: 1700000001 });
   assert.equal((await post(hdr, { "x-event-checksum": hdr.signature.checksum })).status, 200, "cabecera valida aceptada");
   o = await db.order.findUnique({ where: { id: order.id } });
@@ -259,6 +309,31 @@ try {
   if (notiBefore !== null) { await sleep(300); assert.equal(logCount(`Pedido ${order.number} pagado`) - notiBefore, 1, "aviso al equipo una sola vez"); ok("aviso al equipo exactamente una vez (registro del servidor)"); }
   else console.log("NOTA: sin registro del servidor en SERVER_LOG, no se verifico el aviso unico");
   ok("evento repetido es idempotente y un APPROVED no se degrada");
+
+  // Segundo pago aprobado sobre un pedido ya pagado: aviso de pago duplicado
+  const dupRef = `${ref}-dup`;
+  await db.payment.create({ data: { orderId: order.id, reference: dupRef, amountInCents: BigInt(expectTotal) * 100n, currency: "COP" } });
+  const dupBefore = logCount(`Pago duplicado en ${order.number}`);
+  r = await post(makeEvent({ id: `T-${run}-DUP`, reference: dupRef, status: "APPROVED", amount_in_cents: expectTotal * 100 }));
+  assert.equal(r.json.outcome, "applied");
+  o = await db.order.findUnique({ where: { id: order.id } });
+  assert.equal(o.paymentStatus, "PAGADO"); assert.equal(o.paidAt.getTime(), paidAt, "el pedido ya pagado no cambia");
+  if (dupBefore !== null) { await sleep(300); assert.equal(logCount(`Pago duplicado en ${order.number}`) - dupBefore, 1, "aviso de pago duplicado"); }
+  ok("un segundo pago aprobado sobre un pedido pagado avisa de pago duplicado sin tocar el pedido");
+
+  // Totales grandes: centavos por encima de 2^31 (BigInt; con Int fallaria en PostgreSQL)
+  {
+    const { id: _i, createdAt: _c, updatedAt: _u, payments: _p, items: _it, paidAt: _pa, ...rest } = order;
+    const bigRef = `BIG-${run}`;
+    const bigOrder = await db.order.create({ data: { ...rest, number: `PED-9999-${run}`, contentHash: `big${run}`, subtotal: 49_985_000, shipping: 15000, total: 50_000_000, status: "PENDIENTE_PAGO", paymentStatus: "PENDIENTE", payments: { create: { reference: bigRef, amountInCents: 5_000_000_000n, currency: "COP" } } } });
+    assert.equal((await db.payment.findUnique({ where: { reference: bigRef } })).amountInCents, 5_000_000_000n);
+    r = await post(makeEvent({ id: `T-${run}-BIG`, reference: bigRef, status: "APPROVED", amount_in_cents: 5_000_000_000 }));
+    assert.equal(r.json.outcome, "applied");
+    assert.equal((await db.order.findUnique({ where: { id: bigOrder.id } })).paymentStatus, "PAGADO");
+    r = await post(makeEvent({ id: `T-${run}-BIG2`, reference: bigRef, status: "APPROVED", amount_in_cents: 5_000_000_000 - 100 }), {});
+    assert.equal(r.json.outcome, "duplicate");
+    ok("totales sobre COP 21.474.836 (centavos > 2^31) se guardan y se comparan sin desborde");
+  }
 
   // (4) Retorno: /pago/resultado informa pero no cambia nada
   const B = await makeCustomer("rech", "APROBADO");
@@ -292,6 +367,9 @@ try {
   assert.equal(ob.paymentStatus, "PENDIENTE"); assert.equal(ob.status, "PENDIENTE_PAGO"); assert.equal(ob.paidAt, null);
   assert.equal(await cartCount(B.id), 1, "DECLINED no vacia el carrito");
   assert.equal((await db.payment.findUnique({ where: { reference: refB } })).status, "DECLINED");
+  r = await post(makeEvent(txB("PENDING"), { ts: 1600000001 }));
+  assert.equal(r.status, 200); assert.equal(r.json.outcome, "ignored", "PENDING tardio sobre DECLINED se ignora");
+  assert.equal((await db.payment.findUnique({ where: { reference: refB } })).status, "DECLINED", "un PENDING tardio no degrada DECLINED");
   await lb.pg.goto(`${BASE}/pago/resultado?ref=${refB}`);
   const tr = await bodyText(lb.pg);
   assert.ok(tr.includes("Pago rechazado"));
@@ -304,11 +382,18 @@ try {
   const ordersB = await ordersOf(B.id);
   assert.equal(ordersB.length, 1, "el reintento reutiliza el pedido");
   assert.equal(ordersB[0].payments.length, 2);
+  // El cliente agrega otra linea al carrito DESPUES de iniciar el pago
+  const extra = await db.priceTier.findFirst({ where: { productId: cj.id, OR: [{ materialId: { not: sbs.id } }, { gauge: { not: "350 g" } }] } });
+  assert.ok(extra, "hay otra combinacion de producto/material/calibre para la prueba");
+  const cartB = await db.cart.findUnique({ where: { customerId: B.id } });
+  await db.cartItem.create({ data: { cartId: cartB.id, productId: cj.id, materialId: extra.materialId, gauge: extra.gauge, quantity: 500 } });
   r = await post(makeEvent({ id: `T-${run}-B2`, reference: refB2, status: "APPROVED", amount_in_cents: orderB.total * 100 }));
   assert.equal(r.json.outcome, "applied");
   assert.equal((await db.order.findUnique({ where: { id: orderB.id } })).paymentStatus, "PAGADO");
-  assert.equal(await cartCount(B.id), 0);
-  ok("DECLINED deja sin pagar y sin vaciar el carrito, permite reintentar y luego pagar");
+  const left = await db.cartItem.findMany({ where: { cart: { customerId: B.id } } });
+  assert.equal(left.length, 1, "solo se borra la linea pagada");
+  assert.ok(left[0].materialId === extra.materialId && left[0].gauge === extra.gauge && left[0].quantity === 500, "queda la linea agregada despues");
+  ok("DECLINED deja sin pagar y sin vaciar el carrito, permite reintentar y luego pagar; el carrito conserva lo agregado despues de iniciar el pago");
 
   // (5) Pedidos visibles en cuenta y en panel; sin guias
   await pg.goto(`${BASE}/cuenta/pedidos`);
@@ -355,6 +440,7 @@ try {
   } catch (e) { console.error("limpieza:", e); }
   await browser.close();
   await db.$disconnect();
+  fakeApi.close();
 }
 console.log(failed ? "PAGOS FAIL" : "PAGOS OK");
 process.exit(failed ? 1 : 0);

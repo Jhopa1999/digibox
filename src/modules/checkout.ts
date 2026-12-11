@@ -93,6 +93,9 @@ export async function startPayment(input: { addressId: string }): Promise<StartP
   for (let attempt = 0; attempt < 5; attempt++) {
     try {
       ({ reference, orderNumber } = await db.$transaction(async (tx) => {
+        // Bloqueo por cliente: la escritura (sin cambio de valor) toma el bloqueo de fila en PostgreSQL hasta el commit,
+        // así que dos envíos simultáneos se serializan y el segundo ve el pedido del primero. SQLite ya serializa las escrituras.
+        await tx.customer.update({ where: { id: customer.id }, data: { email: customer.email } });
         const existing = await tx.order.findFirst({
           where: { customerId: customer.id, status: "PENDIENTE_PAGO", paymentStatus: "PENDIENTE", contentHash },
           include: { payments: { orderBy: { createdAt: "desc" } } },
@@ -114,7 +117,7 @@ export async function startPayment(input: { addressId: string }): Promise<StartP
             contactName: customer.contactName, contactPhone: customer.phone,
             shipLabel: address.label, shipContactName: address.contactName, shipPhone: address.phone, shipDepartment: address.department,
             shipCity: address.city, shipLine1: address.line1, shipLine2: address.line2, shipNotes: address.notes,
-            items: { create: cart.lines.map((l) => ({ productId: l.productId, productName: l.name, productCode: l.code, materialName: l.materialName, gauge: l.gauge, quantity: l.quantity, unitPrice: l.unitPrice as number, lineTotal: l.lineTotal as number })) },
+            items: { create: cart.lines.map((l) => ({ productId: l.productId, materialId: l.materialId, productName: l.name, productCode: l.code, materialName: l.materialName, gauge: l.gauge, quantity: l.quantity, unitPrice: l.unitPrice as number, lineTotal: l.lineTotal as number })) },
             payments: { create: { reference: ref, amountInCents: total * 100, currency: "COP" } },
           },
         });

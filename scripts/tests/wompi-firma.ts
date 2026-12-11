@@ -2,7 +2,7 @@
 // Uso: npx tsx scripts/tests/wompi-firma.ts
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { integritySignature, eventChecksum, verifyEvent, mapStatus, wompiBase, wompiConfig } from "../../src/lib/wompi";
+import { integritySignature, eventChecksum, verifyEvent, mapStatus, wompiBase, wompiApiBase, wompiConfig } from "../../src/lib/wompi";
 
 let n = 0;
 const ok = (m: string) => { n++; console.log("OK", m); };
@@ -69,10 +69,10 @@ const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 const varBody = {
   event: "transaction.updated",
   data: { transaction: { id: "T1", status: "DECLINED", reference: "REF-9", amount_in_cents: 5000, currency: "COP" } },
-  signature: { properties: ["transaction.reference", "transaction.currency", "transaction.id"], checksum: "" },
+  signature: { properties: ["transaction.reference", "transaction.currency", "transaction.id", "transaction.status", "transaction.amount_in_cents"], checksum: "" },
   timestamp: 42,
 };
-const expectVar = sha("REF-9" + "COP" + "T1" + "42" + "sec");
+const expectVar = sha("REF-9" + "COP" + "T1" + "DECLINED" + "5000" + "42" + "sec");
 assert.equal(eventChecksum(varBody, "sec"), expectVar);
 varBody.signature.checksum = expectVar;
 assert.equal(verifyEvent(varBody, null, "sec"), true);
@@ -85,6 +85,19 @@ const proto = { ...varBody, signature: { properties: ["transaction.__proto__"], 
 assert.equal(verifyEvent(proto, null, "sec"), false);
 ok("sin propiedades, con propiedad inexistente o de prototipo no verifica");
 
+// Propiedades minimas: id, estado y monto deben estar firmados (el emisor decide signature.properties)
+for (const drop of ["transaction.id", "transaction.status", "transaction.amount_in_cents"]) {
+  const props = ["transaction.reference", "transaction.currency", "transaction.id", "transaction.status", "transaction.amount_in_cents"].filter((p) => p !== drop);
+  const b = { ...varBody, signature: { properties: props, checksum: "" } };
+  b.signature.checksum = eventChecksum(b, "sec")!;
+  assert.ok(b.signature.checksum, "el checksum se calcula");
+  assert.equal(verifyEvent(b, null, "sec"), false, `sin ${drop} firmado se rechaza aunque el checksum sea correcto`);
+}
+const onlyRef = { ...varBody, signature: { properties: ["transaction.reference", "transaction.currency"], checksum: "" } };
+onlyRef.signature.checksum = eventChecksum(onlyRef, "sec")!;
+assert.equal(verifyEvent(onlyRef, null, "sec"), false, "firmar solo referencia y moneda no basta");
+ok("exige id, estado y monto entre las propiedades firmadas");
+
 // Estados, base y configuracion
 assert.deepEqual(["APPROVED", "DECLINED", "VOIDED", "PENDING", "ERROR", "x", undefined].map(mapStatus), ["APPROVED", "DECLINED", "VOIDED", "PENDING", "ERROR", "ERROR", "ERROR"]);
 assert.equal(wompiBase("production"), "https://production.wompi.co/v1");
@@ -94,6 +107,11 @@ assert.throws(() => wompiConfig({} as NodeJS.ProcessEnv), /WOMPI_PUBLIC_KEY/);
 const cfg = wompiConfig({ WOMPI_PUBLIC_KEY: "a", WOMPI_PRIVATE_KEY: "b", WOMPI_EVENTS_SECRET: "c", WOMPI_INTEGRITY_SECRET: "d", WOMPI_ENV: "production" } as unknown as NodeJS.ProcessEnv);
 assert.equal(cfg.base, "https://production.wompi.co/v1");
 try { wompiConfig({ WOMPI_PUBLIC_KEY: "valor-secreto-x" } as unknown as NodeJS.ProcessEnv); } catch (e) { assert.ok(!String((e as Error).message).includes("valor-secreto-x")); }
+// Base de la API: el override de pruebas solo opera fuera de produccion
+assert.equal(wompiApiBase({ WOMPI_ENV: "sandbox", WOMPI_TEST_API_BASE: "http://127.0.0.1:4599/v1/" } as unknown as NodeJS.ProcessEnv), "http://127.0.0.1:4599/v1");
+assert.equal(wompiApiBase({ WOMPI_ENV: "production", WOMPI_TEST_API_BASE: "http://127.0.0.1:4599/v1" } as unknown as NodeJS.ProcessEnv), "https://production.wompi.co/v1");
+assert.equal(wompiApiBase({ WOMPI_ENV: "sandbox" } as unknown as NodeJS.ProcessEnv), "https://sandbox.wompi.co/v1");
+ok("WOMPI_TEST_API_BASE se ignora con WOMPI_ENV=production");
 ok("estados, base por entorno y configuracion (error sin valores)");
 
 console.log(`${n} pruebas OK`);

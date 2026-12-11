@@ -52,7 +52,7 @@ export default async function PedidoAdmin({ params }: { params: Promise<{ id: st
             <ul className="space-y-3 text-sm">
               {o.payments.map((p) => (
                 <li key={p.id} className="rounded-xl bg-paper p-3">
-                  <p className="font-medium">{paymentAttemptLabel(p.status)} · {cop(p.amountInCents / 100)}</p>
+                  <p className="font-medium">{paymentAttemptLabel(p.status)} · {cop(Number(p.amountInCents) / 100)}</p>
                   <p className="break-all text-xs text-muted">Referencia {p.reference}{p.providerTransactionId ? ` · Transacción ${p.providerTransactionId}` : ""} · {dateCO(p.updatedAt)}</p>
                   {p.rawPayload && <p className="mt-1 text-xs text-muted">Último evento: {summarize(p.rawPayload) || "recibido"}</p>}
                 </li>

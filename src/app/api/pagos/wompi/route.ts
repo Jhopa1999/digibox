@@ -11,7 +11,7 @@ const MAX_BODY = 200_000;
  * Eventos de Wompi. Configurar en el panel de Wompi (Desarrolladores > Seguimiento de transacciones):
  * URL de eventos = {SITE_URL}/api/pagos/wompi
  * 401 firma inválida; 400 cuerpo inválido; 200 en cualquier otro caso (evento aplicado, repetido, ignorado o con monto distinto),
- * para que Wompi no reintente. Un error interno responde 500 y Wompi reintenta.
+ * para que Wompi no reintente. Un error interno responde 500 y Wompi reintenta; también si, antes de marcar pagado, no se puede confirmar la transacción con GET /transactions/{id}.
  */
 export async function POST(req: Request) {
   const raw = await req.text();

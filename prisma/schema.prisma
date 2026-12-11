@@ -403,6 +403,7 @@ model OrderItem {
   orderId      String
   order        Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
   productId    String? // referencia informativa, sin FK: el pedido no depende del catálogo
+  materialId   String  @default("") // informativo, sin FK; sirve para vaciar del carrito solo las líneas pagadas
   productName  String
   productCode  String @default("")
   materialName String
@@ -418,7 +419,7 @@ model Payment {
   order                 Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
   provider              String   @default("WOMPI")
   reference             String   @unique
-  amountInCents         Int
+  amountInCents         BigInt // centavos: Int de 32 bits desborda en PostgreSQL desde COP 21.474.836
   currency              String   @default("COP")
   status                String   @default("PENDING") // PENDING | APPROVED | DECLINED | VOIDED | ERROR
   providerTransactionId String?

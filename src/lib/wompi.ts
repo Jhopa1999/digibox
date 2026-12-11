@@ -49,12 +49,18 @@ function safeEqualHex(a: string, b: string): boolean {
   return x.length === y.length && timingSafeEqual(x, y);
 }
 
+/** Propiedades que el emisor debe firmar como mínimo (las que Wompi firma por defecto). Sin ellas el evento se rechaza. */
+export const REQUIRED_EVENT_PROPERTIES = ["transaction.id", "transaction.status", "transaction.amount_in_cents"] as const;
+
 /**
- * Verifica un evento. Exige que el checksum calculado coincida con body.signature.checksum
- * y, si llega, con la cabecera X-Event-Checksum. Comparación en tiempo constante.
+ * Verifica un evento. Exige que signature.properties incluya como mínimo id, estado y monto de la transacción,
+ * que el checksum calculado coincida con body.signature.checksum y, si llega, con la cabecera X-Event-Checksum.
+ * Comparación en tiempo constante.
  */
 export function verifyEvent(body: unknown, headerChecksum: string | null | undefined, secret: string): boolean {
   if (!secret) return false;
+  const props = (body as EventBody | null)?.signature?.properties;
+  if (!Array.isArray(props) || !REQUIRED_EVENT_PROPERTIES.every((r) => props.includes(r))) return false;
   const expected = eventChecksum(body, secret);
   if (!expected) return false;
   const inBody = (body as EventBody).signature?.checksum;
@@ -78,6 +84,16 @@ export function wompiBase(env = process.env.WOMPI_ENV): string {
   return env === "production" ? "https://production.wompi.co/v1" : "https://sandbox.wompi.co/v1";
 }
 
+/**
+ * URL base de la API de Wompi. SOLO PARA PRUEBAS: fuera de producción, WOMPI_TEST_API_BASE permite apuntar las consultas
+ * de transacciones a una API simulada. Con WOMPI_ENV=production se ignora siempre.
+ */
+export function wompiApiBase(env: NodeJS.ProcessEnv = process.env): string {
+  const override = env.WOMPI_TEST_API_BASE?.trim();
+  if (override && env.WOMPI_ENV !== "production") return override.replace(/\/$/, "");
+  return wompiBase(env.WOMPI_ENV);
+}
+
 export const WOMPI_CHECKOUT_URL = "https://checkout.wompi.co/p/";
 
 export type WompiConfig = { publicKey: string; privateKey: string; eventsSecret: string; integritySecret: string; base: string };
@@ -92,6 +108,6 @@ export function wompiConfig(env: NodeJS.ProcessEnv = process.env): WompiConfig {
     privateKey: env.WOMPI_PRIVATE_KEY!.trim(),
     eventsSecret: env.WOMPI_EVENTS_SECRET!.trim(),
     integritySecret: env.WOMPI_INTEGRITY_SECRET!.trim(),
-    base: wompiBase(env.WOMPI_ENV),
+    base: wompiApiBase(env),
   };
 }

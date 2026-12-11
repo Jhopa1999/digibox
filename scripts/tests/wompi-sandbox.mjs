@@ -1,11 +1,14 @@
 // Prueba contra el sandbox REAL de Wompi (https://sandbox.wompi.co/v1) con el servidor local de la app.
 // Uso: NODE_PATH=/projects/sandbox/.qa/node_modules node --env-file=.env scripts/tests/wompi-sandbox.mjs
+// Sin llaves: imprime SKIP y sale con 0; con REQUIRE_WOMPI=1 sale con codigo 2 y un mensaje claro.
+// El servidor debe correr SIN WOMPI_TEST_API_BASE: el webhook confirma cada pago con GET /transactions/{id} en el sandbox REAL.
 // Requiere WOMPI_ENV=sandbox, WOMPI_PUBLIC_KEY, WOMPI_PRIVATE_KEY, WOMPI_EVENTS_SECRET y WOMPI_INTEGRITY_SECRET en el entorno
 // (el servidor debe haberse iniciado con las mismas variables). No guarda ni imprime llaves.
 //
 // QUE ES REAL y QUE ES SIMULADO (se imprime al final):
 //  REAL: consulta del comercio, tokenizacion de tarjetas de prueba, creacion de transacciones con firma de integridad,
 //        estado final de la transaccion y consulta por referencia en Wompi.
+//  REAL tambien: la confirmacion que hace el webhook con GET /transactions/{id} antes de marcar pagado.
 //  SIMULADO: la ENTREGA del evento. Wompi solo envia eventos a una URL publica registrada y localhost no lo es.
 //        El script consulta la transaccion real y la reenvia al webhook local como evento firmado con WOMPI_EVENTS_SECRET.
 //        Tambien es simulado el paso del navegador en checkout.wompi.co (se intercepta el formulario; no se usa el Web Checkout).
@@ -17,7 +20,10 @@ const require = createRequire(import.meta.url);
 const need = ["WOMPI_PUBLIC_KEY", "WOMPI_PRIVATE_KEY", "WOMPI_EVENTS_SECRET", "WOMPI_INTEGRITY_SECRET"];
 const missing = need.filter((n) => !process.env[n]?.trim());
 if (missing.length || (process.env.WOMPI_ENV ?? "sandbox") !== "sandbox") {
-  console.log(`SALTADA: ${missing.length ? `faltan ${missing.join(", ")}` : "WOMPI_ENV no es sandbox"}. Use node --env-file=.env con llaves de sandbox.`);
+  const msg = `${missing.length ? `faltan ${missing.join(", ")}` : "WOMPI_ENV no es sandbox"}. Use node --env-file=.env con llaves de sandbox.`;
+  // REQUIRE_WOMPI=1 (modo estricto, p. ej. CI): una prueba que no se ejecuta es un fallo, no un exito.
+  if (process.env.REQUIRE_WOMPI === "1") { console.error(`WOMPI-SANDBOX NO EJECUTADA (REQUIRE_WOMPI=1): ${msg}`); process.exit(2); }
+  console.log(`SKIP SALTADA: ${msg}`);
   process.exit(0);
 }
 const { chromium } = require("playwright");

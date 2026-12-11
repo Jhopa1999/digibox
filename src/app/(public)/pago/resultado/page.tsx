@@ -41,12 +41,12 @@ export default async function Resultado({ searchParams }: { searchParams: Promis
   const refParam = typeof sp.ref === "string" ? sp.ref.slice(0, 120) : "";
 
   let payment = id ? await db.payment.findFirst({ where: { providerTransactionId: id, order: { customerId: customer.id } }, include: { order: true } }) : null;
-  let wompiStatus: PaymentStatus | null = null;
+  let lookup: { reference: string; status: PaymentStatus } | null = null;
   if (!payment) {
     let reference = refParam;
     if (id) {
-      const t = await lookupWompi(id);
-      if (t) { reference = t.reference; wompiStatus = t.status; }
+      lookup = await lookupWompi(id);
+      if (lookup) reference = lookup.reference;
     }
     if (reference) payment = await db.payment.findFirst({ where: { reference, order: { customerId: customer.id } }, include: { order: true } });
   }
@@ -62,7 +62,9 @@ export default async function Resultado({ searchParams }: { searchParams: Promis
 
   const o = payment.order;
   // Si la base aún dice PENDING, la consulta a Wompi solo sirve para el mensaje.
-  if (payment.status === "PENDING" && id && !wompiStatus) wompiStatus = (await lookupWompi(id))?.status ?? null;
+  // Solo se usa el estado de una transacción cuya referencia sea la de este pago (un id ajeno no puede mostrarse como propio).
+  if (payment.status === "PENDING" && id && !lookup) lookup = await lookupWompi(id);
+  const wompiStatus: PaymentStatus | null = lookup && lookup.reference === payment.reference ? lookup.status : null;
   const shown: PaymentStatus = o.paymentStatus === "PAGADO" || payment.status === "APPROVED" ? "APPROVED" : payment.status !== "PENDING" ? mapStatus(payment.status) : wompiStatus ?? "PENDING";
   const confirmed = o.paymentStatus === "PAGADO";
 
