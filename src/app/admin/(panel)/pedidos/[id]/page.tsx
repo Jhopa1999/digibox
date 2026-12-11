@@ -5,7 +5,7 @@ import { Card, PageHead } from "@/components/admin/ui";
 import { cop, dateCO, num } from "@/lib/format";
 import { orderStatusLabel, orderStatusTone, paymentAttemptLabel, paymentMethodLabel, paymentStatusMeta } from "@/lib/order-labels";
 import { canCancel, nextStatuses } from "@/lib/order-status";
-import { CancelForm, NoteForm, OfflinePayForm, StatusForm } from "./forms";
+import { CancelForm, NoteForm, OfflinePayForm, ReconcileButton, StatusForm } from "./forms";
 
 export const metadata = { title: "Pedido" };
 export const dynamic = "force-dynamic";
@@ -89,6 +89,7 @@ export default async function PedidoAdmin({ params }: { params: Promise<{ id: st
                   <p className="font-medium">{p.provider === "MANUAL" ? "Transferencia · " : ""}{paymentAttemptLabel(p.status)} · {cop(Number(p.amountInCents) / 100)}</p>
                   <p className="break-all text-xs text-muted">Referencia {p.reference}{p.providerTransactionId ? ` · Transacción ${p.providerTransactionId}` : ""} · {dateCO(p.updatedAt)}</p>
                   {p.rawPayload && p.provider !== "MANUAL" && <p className="mt-1 text-xs text-muted">Último evento: {summarize(p.rawPayload) || "recibido"}</p>}
+                  {p.provider === "WOMPI" && <ReconcileButton paymentId={p.id} pending={p.status === "PENDING"} />}
                 </li>
               ))}
             </ul>

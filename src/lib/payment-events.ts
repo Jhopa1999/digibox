@@ -112,3 +112,36 @@ export async function applyTransactionEvent(body: { data?: { transaction?: Tx } 
   }
   return { outcome: "applied" };
 }
+
+export type ReconcileResult =
+  | { ok: true; outcome: EventResult["outcome"] | "pending"; wompiStatus: string }
+  | { ok: false; kind: "no_transaction" | "unavailable" | "invalid"; error: string };
+
+/**
+ * Reconciliación manual de un pago PENDING: consulta en Wompi las transacciones de su referencia y aplica la más reciente
+ * con la misma applyTransactionEvent del webhook (idempotente; un APPROVED se vuelve a confirmar con GET /transactions/{id}).
+ * Si la transacción sigue PENDING no se toca nada. Nunca lanza: Wompi caído o sin transacción devuelve { ok: false }.
+ */
+export async function reconcilePendingPayment(paymentId: string): Promise<ReconcileResult> {
+  const payment = await db.payment.findUnique({ where: { id: paymentId }, select: { id: true, provider: true, status: true, reference: true } });
+  if (!payment || payment.provider !== "WOMPI") return { ok: false, kind: "invalid", error: "No encontramos un pago de Wompi para consultar." };
+  if (payment.status !== "PENDING") return { ok: false, kind: "invalid", error: "Este pago ya no está pendiente." };
+  try {
+    const cfg = wompiConfig();
+    const res = await fetch(`${cfg.base}/transactions?reference=${encodeURIComponent(payment.reference)}`, { headers: { Authorization: `Bearer ${cfg.privateKey}` }, cache: "no-store", signal: AbortSignal.timeout(8000) });
+    if (!res.ok) return { ok: false, kind: "unavailable", error: `Wompi respondió HTTP ${res.status}. Intenta de nuevo en unos minutos.` };
+    const list = (await res.json())?.data;
+    const txs = (Array.isArray(list) ? list : []).filter((t): t is Tx & { created_at?: unknown } => !!t && typeof t === "object" && (t as Tx).reference === payment.reference);
+    if (txs.length === 0) return { ok: false, kind: "no_transaction", error: "Wompi aún no tiene transacción para este pago." };
+    const time = (t: { created_at?: unknown }) => (typeof t.created_at === "string" ? Date.parse(t.created_at) || 0 : 0);
+    const tx = txs.reduce((a, b) => (time(b) > time(a) ? b : a));
+    const status = mapStatus(tx.status);
+    if (status === "PENDING") return { ok: true, outcome: "pending", wompiStatus: status };
+    const body = { data: { transaction: tx } };
+    const r = await applyTransactionEvent(body, JSON.stringify(body), `recon:${payment.id}:${status}`);
+    return { ok: true, outcome: r.outcome, wompiStatus: status };
+  } catch (e) {
+    console.error("Reconciliación con Wompi fallida", e instanceof Error ? e.message : e);
+    return { ok: false, kind: "unavailable", error: "No pudimos consultar a Wompi. Intenta de nuevo en unos minutos." };
+  }
+}

@@ -1,6 +1,6 @@
 "use client";
 import { useActionState } from "react";
-import { addOrderNote, cancelOrder, changeOrderStatus, markPaidOffline, type OrderActionResult } from "@/modules/admin/orders";
+import { addOrderNote, cancelOrder, changeOrderStatus, markPaidOffline, reconcilePayment, type OrderActionResult, type ReconcileActionResult } from "@/modules/admin/orders";
 
 type Act = (id: string, fd: FormData) => Promise<OrderActionResult>;
 
@@ -83,6 +83,19 @@ export function OfflinePayForm({ id }: { id: string }) {
       </div>
       <button className="btn btn-primary btn-sm" disabled={pending}>{pending ? "Guardando..." : "Marcar como pagado"}</button>
       <Result r={r} okText="Pago registrado." />
+    </form>
+  );
+}
+
+/** El resultado se conserva aunque el pago deje de estar pendiente y desaparezca el botón. */
+export function ReconcileButton({ paymentId, pending }: { paymentId: string; pending: boolean }) {
+  const [r, act, busy] = useActionState<ReconcileActionResult, FormData>(async () => reconcilePayment(paymentId), {});
+  if (!pending && !r.ok && !r.error) return null;
+  return (
+    <form action={act} className="mt-2">
+      {pending && <button className="btn btn-secondary btn-sm" disabled={busy}>{busy ? "Consultando..." : "Consultar estado en Wompi"}</button>}
+      {r.error && <p role="alert" className="alert alert-error mt-2 text-sm">{r.error}</p>}
+      {r.ok && r.message && <p role="status" className="alert alert-success mt-2 text-sm">{r.message}</p>}
     </form>
   );
 }
