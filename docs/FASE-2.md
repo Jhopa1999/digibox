@@ -34,13 +34,11 @@ model PriceTier {
   @@index([productId])
 }
 ```
-Pendientes:
-```prisma
-model Order     { id, number, customerId, status, subtotal, shipping, total, quoteId?, createdAt
-                  items OrderItem[]  payments Payment[]  history OrderStatusLog[] }
-model OrderItem { productId, materialId, gauge, quantity, unitPrice, customization }
-model Payment   { orderId, provider, providerRef, amount, status, rawPayload, createdAt }
-```
+Hecho en la etapa 3: `Cart` y `CartItem` (ver «Etapa 3: carrito»).
+
+Hecho en la etapa 4 (ver «Etapa 4: checkout y pagos»): `Order`, `OrderItem` y `Payment`.
+
+Pendientes (etapa 5): `OrderStatusLog` (historial de estados de fabricación) y el vínculo `Order.quoteId` para convertir una cotización aprobada en pedido. `OrderItem.customization` no existe; lo personalizado sigue yendo por cotización.
 
 ## Cómo encaja con lo existente
 | Necesidad | Dato ya disponible |
@@ -54,7 +52,7 @@ model Payment   { orderId, provider, providerRef, amount, status, rawPayload, cr
 1. **Hecha.** Registro, ingreso y cuenta de clientes (`/cuenta`), aprobación en `/admin/clientes`, ajustes de envío en `/admin/ajustes`, guías ocultas al público, imágenes del inicio en `/admin/inicio` y cambio de contraseña del panel.
 2. **Hecha.** Precios por volumen (`PriceTier`) editables en el panel y visibles solo para clientes aprobados. Detalle en la sección siguiente.
 3. **Hecha.** Carrito persistente (`Cart` y `CartItem`) con validación de mínimos y de múltiplos, solo para clientes aprobados. Detalle en la sección «Etapa 3: carrito». El pago en línea no se construyó.
-4. Checkout con Wompi (modo pruebas), webhook firmado en `/api/pagos/wompi` y registro en `Payment`.
+4. **Hecha.** Checkout con Wompi (modo pruebas), webhook firmado en `/api/pagos/wompi` y registro en `Payment`. Detalle en la sección «Etapa 4: checkout y pagos».
 5. Pedidos: estados de fabricación (`CONFIRMADO`, `EN_PRODUCCION`, `LISTO`, `DESPACHADO`, `ENTREGADO`), historial, notificaciones por correo y WhatsApp, y conversión de una cotización aprobada a pedido desde el panel.
 
 ## Etapa 2: precios por volumen
@@ -90,7 +88,7 @@ El carrito llamará a `pickUnitPrice(tiers, qty, gauge)` con las escalas de `(pr
 ## Etapa 3: carrito
 
 ### Modelo
-`Cart` (uno por cliente, `customerId` único) y `CartItem` (`productId`, `materialId`, `gauge`, `quantity`; único por `(cartId, productId, materialId, gauge)`). Se borran en cascada con el cliente. Los cambios son aditivos y compatibles con SQLite y PostgreSQL. `CartItem` no guarda precios: se recalculan siempre en el servidor con `pickUnitPrice`, de modo que un cambio de precios en el panel se refleja de inmediato. La etapa 4 creará `Order` y `OrderItem` a partir del carrito (no está construido).
+`Cart` (uno por cliente, `customerId` único) y `CartItem` (`productId`, `materialId`, `gauge`, `quantity`; único por `(cartId, productId, materialId, gauge)`). Se borran en cascada con el cliente. Los cambios son aditivos y compatibles con SQLite y PostgreSQL. `CartItem` no guarda precios: se recalculan siempre en el servidor con `pickUnitPrice`, de modo que un cambio de precios en el panel se refleja de inmediato. La etapa 4 crea `Order` y `OrderItem` a partir del carrito.
 
 ### Quién puede usarlo
 Solo clientes `APROBADO`. Todas las acciones (`addToCart`, `updateCartQty`, `removeFromCart`, `convertCartToQuote`) y las lecturas (`getCartForViewer`, `getCartCount`) en `src/modules/cart.ts` empiezan por `getApprovedCustomer()`. Visitantes, pendientes, rechazados y suspendidos no reciben precios, ni el botón de agregar, ni el indicador de la cabecera, y `/carrito` solo les muestra un aviso. Un cliente suspendido con artículos pierde el acceso al instante y recupera el carrito si lo reactivan. Ningún precio viaja en HTML ni en RSC para ellos (lo vigila `scripts/tests/carrito.mjs`).
@@ -116,7 +114,7 @@ Subtotal de las líneas válidas, con IVA del 19 % incluido (no se suma IVA apar
 
 ### Pantallas
 - Ficha del producto (aprobados): selector de material, calibre y cantidad con mínimo y múltiplo visibles, precio unitario y total de vista previa, y «Agregar al carrito». Sin precio para la combinación se ofrece «Cotizar».
-- `/carrito`: cambio de cantidad (recalcula la escala), quitar, avisos por línea, resumen, botón de pago deshabilitado con «Pago en línea próximamente» y «Solicitar cotización con este carrito», que crea un `QuoteRequest` vinculado al cliente con las líneas del carrito y lo vacía.
+- `/carrito`: cambio de cantidad (recalcula la escala), quitar, avisos por línea, resumen, enlace «Pagar» a `/checkout` (deshabilitado con el motivo cuando hay avisos o el envío está por definir; desde la etapa 4) y «Solicitar cotización con este carrito», que crea un `QuoteRequest` vinculado al cliente con las líneas del carrito y lo vacía.
 - Cabecera: «Carrito (n)» solo para aprobados.
 - «Desde» de las tarjetas ignora los materiales no disponibles; si ninguno disponible tiene precio, muestra «Precio a cotizar».
 
@@ -130,3 +128,65 @@ Subtotal de las líneas válidas, con IVA del 19 % incluido (no se suma IVA apar
 
 ### Pruebas
 `scripts/tests/carrito.mjs` (playwright), `scripts/tests/carrito-reglas.ts` (tsx, reglas y totales puros), `no-guias.mjs` incluye `/carrito` y `axe-cuenta.mjs` revisa `/carrito` y la ficha con el selector.
+
+## Etapa 4: checkout y pagos
+
+### Modelo
+Cambios aditivos, compatibles con SQLite y PostgreSQL (`prisma db push` no pide `--accept-data-loss`).
+- `Order`: `number` único (`PED-AAAA-NNNN`), `customerId` (relación `Restrict`: no se puede borrar un cliente con pedidos), `status` de fabricación (hoy `PENDIENTE_PAGO` y `CONFIRMADO`; la etapa 5 agrega el resto), `paymentStatus` (`PENDIENTE` o `PAGADO`), `subtotal`, `shipping`, `total` (COP enteros, IVA incluido), `paidAt`, `contentHash` (anti doble clic) y copia congelada de los datos de facturación y de la dirección de entrega (no depende de `Address`).
+- `OrderItem`: líneas congeladas (`productName`, `productCode`, `materialName`, `gauge`, `quantity`, `unitPrice`, `lineTotal`). `productId` es solo informativo, sin clave foránea: el pedido no depende del catálogo. Ninguna guía ni troquel se guarda ni se muestra.
+- `Payment`: `provider` (`WOMPI`), `reference` única, `amountInCents`, `currency`, `status` (`PENDING`, `APPROVED`, `DECLINED`, `VOIDED`, `ERROR`), `providerTransactionId`, `rawPayload` (último evento, máximo 20.000 caracteres) y `lastEventChecksum`. Un pedido puede tener varios pagos (reintentos).
+
+### Flujo
+1. `/carrito` enlaza a `/checkout` (solo clientes aprobados; visitantes, pendientes y suspendidos no ven precios ni el botón).
+2. En `/checkout` el cliente elige o crea una dirección de entrega y revisa la facturación (si faltan datos obligatorios, el pago se bloquea con un enlace a `/cuenta/facturacion`).
+3. `startPayment` (`src/modules/checkout.ts`) recalcula todo en el servidor, crea en una sola transacción el `Order`, sus `OrderItem` y un `Payment` `PENDING`, y devuelve los parámetros del Web Checkout: `public-key`, `currency`, `amount-in-cents`, `reference`, `signature:integrity` y `redirect-url` (`<SITE_URL>/pago/resultado`). El navegador los envía por formulario GET a `https://checkout.wompi.co/p/`.
+4. Wompi cobra y avisa al servidor con un evento `transaction.updated` a `POST /api/pagos/wompi`. Ese evento es la única fuente de verdad.
+5. Si el evento es `APPROVED`: el pedido pasa a `PAGADO` y `CONFIRMADO`, se registra `paidAt`, se vacía el carrito del cliente y se avisa al equipo (`notifySales`) una sola vez. `DECLINED`, `VOIDED` y `ERROR` dejan el pedido sin pagar, con el carrito intacto, y el cliente puede reintentar.
+6. El cliente vuelve a `/pago/resultado`, que solo informa. Ve el pedido en `/cuenta/pedidos`; el equipo, en `/admin/pedidos` (administrador y comercial).
+
+### Decisión: envío 0 bloquea el pago en línea
+Con `shippingFlatCop = 0` el envío está «por definir». Cobrar sin saber el envío sería cobrar de menos, así que el botón de pago queda deshabilitado, `startPayment` responde «El envío aún no está definido, solicita una cotización» y se ofrece convertir el carrito en cotización. Para habilitar pagos hay que fijar un valor mayor que 0 en `/admin/ajustes`.
+
+### Idempotencia y seguridad del webhook
+- Se lee el cuerpo crudo, se verifica el checksum (SHA256 de los valores de `signature.properties` tomados de `data`, más `timestamp`, más `WOMPI_EVENTS_SECRET`) con comparación en tiempo constante y sin asumir propiedades fijas. Firma inválida: 401 y no se toca la base. JSON inválido: 400. Cuerpo mayor a 200 KB: 413.
+- Referencia desconocida: 200 sin cambios. Monto o moneda distintos del `Payment`: 200, se guarda el evento y no se marca pagado.
+- Un `Payment` `APPROVED` no se reprocesa ni se degrada; el mismo evento repetido no duplica efectos. La actualización es atómica (`updateMany` con condición de estado dentro de una transacción), así que dos eventos simultáneos aplican los efectos una sola vez. Un segundo pago aprobado sobre un pedido ya pagado avisa «Pago duplicado» al equipo para gestionar la devolución.
+- Un error interno responde 500 para que Wompi reintente.
+
+### Reglas de recálculo
+El navegador solo manda el `addressId`. Líneas, precios (`pickUnitPrice` con los precios vigentes), envío y total salen del servidor, con las mismas reglas de línea del carrito (`src/lib/order-rules.ts`). Si alguna línea tiene aviso, no se crea pedido. Si el cliente repite el envío con el mismo contenido (mismo `contentHash` de líneas, dirección y total), se reutiliza el pedido y su pago pendiente; si el pago anterior falló, se crea un `Payment` nuevo con referencia nueva en el mismo pedido. Una vez creado, el pedido no cambia de monto.
+
+### El retorno solo informa
+`/pago/resultado` nunca marca pagado ni vacía el carrito. Lee el estado de la base y, si sigue pendiente, consulta la transacción en Wompi (con la llave privada, en el servidor) solo para mostrar «Procesando», «Aprobado» o «Rechazado». Solo muestra pagos del cliente con sesión.
+
+### Variables de entorno
+| Variable | Uso |
+|---|---|
+| `WOMPI_ENV` | `sandbox` (pruebas) o `production`. Elige `https://sandbox.wompi.co/v1` o `https://production.wompi.co/v1`. |
+| `WOMPI_PUBLIC_KEY` | Llave pública del comercio. Va en el formulario del Web Checkout. |
+| `WOMPI_PRIVATE_KEY` | Llave privada. Solo servidor, para consultar transacciones. |
+| `WOMPI_EVENTS_SECRET` | Secreto de eventos. Valida la firma de los avisos. |
+| `WOMPI_INTEGRITY_SECRET` | Secreto de integridad. Firma el monto del Web Checkout. |
+
+Los valores salen de comercios.wompi.co, sección Desarrolladores, y nunca se guardan en el repositorio. Si falta alguna, el pago en línea se desactiva con un mensaje y se registra el error sin valores.
+
+### URL de eventos en Wompi
+En comercios.wompi.co, Desarrolladores, «URL de Eventos», registrar `<SITE_URL>/api/pagos/wompi`. En producción: `https://digibox-production.up.railway.app/api/pagos/wompi`. Sandbox y producción tienen cada uno su propia URL de eventos y su propio secreto: hay que registrarla en los dos ambientes (en sandbox solo sirve si el sitio es público; en local no llegan eventos).
+
+### Pruebas
+- `scripts/tests/wompi-firma.ts` (tsx): firma de integridad y checksum de eventos con los vectores públicos de la documentación. El ejemplo de eventos de la documentación publica `3476DDA5…8BD0`, pero SHA256 de su propia cadena da `5A18EC5E…EFBE`; la prueba usa este último, calculado de forma independiente.
+- `scripts/tests/pagos.mjs` (playwright): acceso, envío 0, parámetros firmados, doble envío, montos manipulados, webhook (firma, monto, referencia, idempotencia, `APPROVED`, `DECLINED` y reintento), retorno falsificado, pedidos en cuenta y panel. Los eventos se simulan firmándolos con `WOMPI_EVENTS_SECRET`.
+- `scripts/tests/wompi-sandbox.mjs`: prueba contra `https://sandbox.wompi.co`. **Real:** consulta del comercio, tokenización, transacciones con tarjeta `4242 4242 4242 4242` (`APPROVED`) y `4111 1111 1111 1111` (`DECLINED`) con la firma de integridad generada por la app, consulta por referencia y rechazo de una firma alterada. **Simulado:** la entrega del evento (Wompi solo envía a una URL pública registrada), que el script reenvía al webhook local con la transacción real consultada y firmada con `WOMPI_EVENTS_SECRET`, y el salto al Web Checkout, que se intercepta. Sin variables Wompi, se salta.
+- `no-guias.mjs` incluye `/checkout`, `/pago/resultado` y `/cuenta/pedidos`; `axe-cuenta.mjs` revisa `/checkout`, `/cuenta/pedidos` (lista y detalle), `/pago/resultado` y `/admin/pedidos`.
+Las pruebas con Wompi necesitan `node --env-file=.env` tanto para el servidor como para el script.
+
+### Decisiones pendientes del dueño
+- **IVA desglosado en factura:** los precios traen IVA 19 % incluido y el pedido guarda un solo total; falta definir cómo se desglosa en la factura.
+- **Facturación electrónica:** no está integrada; hoy el pedido solo guarda los datos de facturación.
+- **Expiración de pedidos pendientes:** un pedido sin pagar queda en `PENDIENTE_PAGO` indefinidamente. Falta decidir cuándo se cancela.
+- **Reintentos:** hoy se permiten sin límite sobre el mismo pedido. Falta decidir si se limitan.
+- **Reembolsos y anulaciones:** no hay flujo; un pago duplicado solo avisa al equipo y la devolución se hace en el panel de Wompi.
+- **Correo al cliente:** la confirmación por correo llega con la etapa 5 (hoy solo se avisa al equipo).
+- **Métodos de pago:** el Web Checkout ofrece los habilitados en la cuenta de Wompi; falta decidir cuáles se activan.
+- **Llaves de producción:** hay que solicitarlas a Wompi, cargarlas en Railway, poner `WOMPI_ENV=production` y registrar la URL de eventos de producción.
