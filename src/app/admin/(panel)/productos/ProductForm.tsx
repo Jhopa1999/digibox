@@ -1,6 +1,7 @@
 import { AdminForm } from "@/components/admin/AdminForm";
 import { Card, Check, Field, SaveBar } from "@/components/admin/ui";
 import { PairsEditor, TagField } from "@/components/admin/Editors";
+import { Box3dEditor } from "@/components/admin/Box3dEditor";
 import { ImageDropzone } from "@/components/admin/ImageDropzone";
 import { saveProduct } from "@/modules/admin/catalog";
 import { specs, tiers, list } from "@/lib/json";
@@ -37,6 +38,7 @@ export function ProductForm({ product, cats, mats, dies }: { product?: P; cats: 
           <TagField label="Colores disponibles" name="colors" defaultValue={list(product?.colors)} />
           <TagField label="Espesores o calibres" name="gauges" defaultValue={list(product?.gauges)} hint="Ej.: 300 g, 2 mm. Presiona Enter o coma para agregar." />
           <PairsEditor className="sm:col-span-2" legend="Especificaciones" name="specs" aLabel="Especificación" bLabel="Valor de la especificación" aPlaceholder="Ej.: Acabado" bPlaceholder="Ej.: Mate" addLabel="Agregar especificación" defaultRows={specs(product?.specs).map((x) => ({ a: x.label, b: x.value }))} />
+          <Box3dEditor className="sm:col-span-2" defaultValue={{ type: product?.box3dType ?? "", length: product?.boxLength ?? null, width: product?.boxWidth ?? null, height: product?.boxHeight ?? null }} />
           <Field label="Observaciones de fabricación" name="buildNotes" defaultValue={product?.buildNotes} rows={3} className="sm:col-span-2" />
         </div>
       </Card>
