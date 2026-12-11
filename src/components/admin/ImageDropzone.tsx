@@ -38,7 +38,7 @@ export function ImageDropzone({ required, submitLabel, hint }: { required?: bool
       >
         <p className="text-sm font-semibold">Arrastra las fotografías aquí</p>
         <p className="help">o elige varias a la vez. {hint ?? "Se optimizan automáticamente a WebP en varios tamaños."}</p>
-        <input ref={input} id="dz-files" name="files" type="file" accept="image/*" multiple required={required} className="sr-only" onChange={(e) => apply([...(e.target.files ? Array.from(e.target.files) : [])])} />
+        <input ref={input} id="dz-files" name="files" type="file" accept="image/*" multiple required={required} className="sr-only" onChange={(e) => apply([...files, ...(e.target.files ? Array.from(e.target.files) : [])])} />
         <label htmlFor="dz-files" className="btn btn-secondary btn-sm mt-3 cursor-pointer">Elegir fotografías</label>
       </div>
       {msg && <p role="status" className="alert alert-warning mt-3 text-sm">{msg}</p>}

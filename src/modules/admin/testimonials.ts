@@ -38,6 +38,6 @@ export async function deleteTestimonial(fd: FormData) {
   const id = text(fd, "id", 40);
   if (id) await db.testimonial.deleteMany({ where: { id } });
   bust();
-  await setFlash({ kind: "ok", text: "Cambios guardados." });
+  await setFlash({ kind: "ok", text: "Caso eliminado." });
   redirect("/admin/casos");
 }
